@@ -188,7 +188,7 @@ test("scrolled a little at a time, the board is as if drawn at once",
 	assert.deepEqual(page.errors, []);
 });
 
-test("far out, where notes are dots, both colours are still there",
+test("far out, where notes are small, both colours are still there",
 	async () =>
 {
 	/* 1. as far out as it goes */
@@ -201,22 +201,19 @@ test("far out, where notes are dots, both colours are still there",
 		document.getElementById("board").dispatchEvent(new WheelEvent("wheel",
 			{ deltaY: 120, ctrlKey: true, cancelable: true })); })()`);
 	await new Promise((r) => setTimeout(r, 300));
-	/* 2. how many px have a don's colour, and a ka's */
+	/* 2. how many px are more red than blue, and more green than red: they
+	 * lie over each other, so that few have a note's very colour */
 	const [don, ka] = await cdp_eval<number[]>(page, `(() => {
 		const c = document.getElementById("board");
 		const { data } = c.getContext("2d")
 			.getImageData(0, 0, c.width, c.height);
-		const g = new OffscreenCanvas(1, 1).getContext("2d");
-		return ["--note-don", "--note-ka"].map((name) => {
-			g.fillStyle = getComputedStyle(document.documentElement)
-				.getPropertyValue(name);
-			g.fillRect(0, 0, 1, 1);
-			const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
-			let n = 0;
-			for (let i = 0; i < data.length; i += 4)
-				n += Number(Math.abs(data[i] - r) + Math.abs(data[i + 1] - gr)
-					+ Math.abs(data[i + 2] - b) < 30);
-			return n; }); })()`);
+		let don = 0, ka = 0;
+		for (let i = 0; i < data.length; i += 4)
+		{
+			don += Number(data[i] - data[i + 2] > 90);
+			ka += Number(data[i + 1] - data[i] > 90);
+		}
+		return [don, ka]; })()`);
 
 	assert.ok(don > 200 && ka > 100, `${don} and ${ka} px`);
 	assert.deepEqual(page.errors, []);

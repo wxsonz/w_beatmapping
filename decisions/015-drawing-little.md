@@ -14,4 +14,4 @@ With 5,000 notes on the board the drum games drew 18 frames a second while playi
 
 ## Costs
 One more picture of the board in memory, about 8 MB on a large screen.
-- With a graphics card (measured later, zooming with 5,040 notes): copies are what costs there, so notes under 4 px are one shape for each colour and line. The drum's games went from 22 to 16 ms a frame, 25 at worst; the others take 4 to 13. With 1,050 notes 3 to 6 ms, 12 at worst. Without a card the drum's take 25 ms instead of 23. Firefox takes 10 ms, 14 at worst.
+- Zooming with 5,040 drum notes, measured later: the browser's copies are what costs, most of all with a graphics card. So the notes of a line are put on a sheet px by px and only that is copied; it looks the same. With a card a frame went from 22 ms to 13, 95% of them under 16.7; the other games take 4 to 12. Without one it went from 23 to 19, 26 for one in twenty. Firefox takes 9, 14 at worst. With 1,050 notes all of it is under 13.
