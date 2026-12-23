@@ -1,0 +1,6 @@
+{
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
+	"include": ["tools", "shared", "core", "tests"],
+	"exclude": ["tests/ui"]
+}

@@ -1,0 +1,25 @@
+# CONTRACT: core/sections/
+
+## Job
+Cut a song into sections, on its bars.
+
+## Publishes
+- `SECTION_BARS`: 8, `SECTION_BARS_MOST`: 64
+- `sections_bars(t, rate, length)`: how many bars there are to cut
+- `sections_every(bars, each)`, `sections_toggle(cuts, bar)`, `sections_move(cuts, i, bar, bars)`: the new cuts
+- `sections_find({ mono, rate, timing }, bars)`: cuts where the song changes
+- `sections_bar_at(t, rate, sample)`, `sections_jump(cuts, from, by)`: where a sample is in bars, and the section start before or after it
+
+## Uses
+- `core/timing/`: `timing_beat_len()`; `core/fft/`
+
+## Behaviours
+- **B1** When nobody cut the song, then every section has the same length, and the last is what is left.
+- **B2** When a bar is toggled, then a cut appears there, or goes if there was one. The first section's start always stays.
+- **B3** When a cut is moved, then it stays at least one bar from its neighbours: no section vanishes or swaps places.
+- **B4** When a song is searched, then it is cut where its sound changes, mostly into 8 bars; a short break can be one of its own, the last section is never under 3 bars. A song that never changes is cut every 8. The fade and the silence at its end belong to its last section.
+- **B5** When jumping back from within half a bar of a section's start, then it goes to the one before.
+
+## Limits of this contract
+- Not promised: the cuts a person would make. On charted songs the search finds under half of the chorus marks (decisions/009).
+- **B9** `sections_aim`: the scissors aim at the nearest bar without a cut, the tape at the nearest cut however far, never at bar 1 or past the end; `listen` aims at nothing.

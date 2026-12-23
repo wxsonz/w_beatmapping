@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>w_oditor</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body data-page="timing">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<filter id="tube" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="4" result="noise"/>
+<feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" result="shape"/>
+<feGaussianBlur in="shape" stdDeviation="1.6" result="line"/>
+<feGaussianBlur in="shape" stdDeviation="7" result="glow"/>
+<feGaussianBlur in="shape" stdDeviation="22" result="haze"/>
+<feComposite in="line" in2="glow" operator="arithmetic" k2=".8" k3=".5" result="near"/>
+<feComposite in="near" in2="haze" operator="arithmetic" k2="1" k3=".6" result="light"/>
+<feFlood class="beam_in"/><feComposite in2="light" operator="in"/><feOffset dx="-4" dy="-1.5" result="in"/>
+<feFlood class="beam"/><feComposite in2="light" operator="in" result="mid"/>
+<feFlood class="beam_out"/><feComposite in2="light" operator="in"/><feOffset dx="4" dy="1.5" result="out"/>
+<feComposite in="in" in2="mid" operator="arithmetic" k2="1" k3="1"/>
+<feComposite in2="out" operator="arithmetic" k2="1" k3="1"/>
+</filter>
+</svg>
+<div id="deck">
+<div id="bar">
+<h1>w_oditor</h1>
+<div class="group">
+<input id="file" type="file" accept="audio/*,.ogg,.mp3,.wav,.flac">
+<label class="key" for="file">open song</label>
+<label id="name" for="file" data-tip="open another song">no song</label>
+</div>
+<fieldset id="tools" disabled>
+<label class="field on-timing" id="offset_field"><span>offset (ms) <span class="mark" role="img" hidden><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path class="sure" d="M4.6 8.4 7 10.8 11.4 5.6"/><path class="likely" d="M4.2 9c1.2-2.4 2.6-2.4 3.8-1s2.6 1.4 3.8-1"/><path class="unsure" d="M5.9 6.3a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.6-.9 1.2M8 11.7v.1"/></svg><b></b></span></span>
+<span class="readout"><input id="offset" type="number" step="any"><i class="strip" data-tip="roll or drag: 1 ms a step, with Shift 0.1"></i></span></label>
+<label class="field on-timing" id="bpm_field"><span>BPM <span class="mark" role="img" hidden><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path class="sure" d="M4.6 8.4 7 10.8 11.4 5.6"/><path class="likely" d="M4.2 9c1.2-2.4 2.6-2.4 3.8-1s2.6 1.4 3.8-1"/><path class="unsure" d="M5.9 6.3a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.6-.9 1.2M8 11.7v.1"/></svg><b></b></span></span>
+<span class="readout"><input id="bpm" type="number" step="any"><i class="strip" data-tip="roll or drag: 1 BPM a step, with Shift 0.1"></i></span></label>
+<button id="detect" class="on-timing" type="button" data-tip="find the BPM and the first beat again">detect</button>
+<button id="game" class="on-sections" type="button" data-tip="change the game"></button>
+<label class="field on-sections" id="every_field">bars each
+<span class="readout"><input id="every" type="number" min="1" max="64"><i class="strip" data-tip="roll or drag: double or half. Cuts the whole song anew"></i></span></label>
+<button id="find" class="on-sections" type="button" data-tip="cut where the song changes">auto sectionize</button>
+<div id="cut_tools" class="tools on-sections" role="toolbar" aria-label="tools">
+<button type="button" value="listen" data-tip="click a place to play from there: V"><i></i>listen</button>
+<button type="button" value="cut" data-tip="click a bar to cut there: C. Enter cuts at the playhead, also while it plays"><i></i>cut</button>
+<button type="button" value="join" data-tip="click near a cut to take it away: J"><i></i>join</button>
+</div>
+<div id="pen_tools" class="tools on-notes" role="toolbar" aria-label="tools">
+<button type="button" value="listen" data-tip="click a place to play from there: V"><i></i>listen</button>
+<button type="button" value="don" data-tip="click to write, drag to move: D"><i></i>don</button>
+<button type="button" value="ka" data-tip="click to write, drag to move: K"><i></i>ka</button>
+<button type="button" value="roll" data-tip="press where it starts, drag to where it ends: R"><i></i>roll</button>
+<button type="button" value="balloon" data-tip="press where it starts, drag to where it ends: B"><i></i>balloon</button>
+<button type="button" value="erase" data-tip="click a note, or drag over many: E. The right button erases with any tool"><i></i>erase</button>
+</div>
+<button id="big" class="on-notes" type="button" aria-pressed="false" data-tip="big notes and rolls: G"><i></i>big</button>
+<label class="field on-notes" id="snap_field">snap 1 /
+<span class="readout"><input id="snap" type="number" min="1" max="48" value="4"><i class="strip" data-tip="how many parts of a beat notes can be on"></i></span></label>
+<label class="field on-notes" id="hits_field" hidden>hits
+<span class="readout"><input id="hits" type="number" min="1" max="999" value="5"><i class="strip" data-tip="hits that pop the next balloon"></i></span></label>
+<button id="undo" class="on-sections on-notes" type="button" data-tip="take back the last change: Ctrl+Z">undo</button>
+</fieldset>
+</div>
+<div id="master">
+<svg id="tick_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l5 18H4z M5.7 15.5h12.6 M12 15.5 20 4"/><circle cx="17" cy="8.3" r="2.2"/></svg>
+<div id="tick_knob" class="knob" data-tip="the tick on every beat: drag up or down, or use the wheel"><input id="tick" type="range" min="0" max="100" value="70" aria-label="tick volume"></div>
+<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="volume_says">volume <span id="volume_now"></span></div>
+<div id="knob" class="knob" data-tip="drag up or down, or use the wheel"><input id="volume" type="range" min="0" max="100" value="80" aria-label="volume"></div>
+</div>
+</div>
+<div id="screen">
+<canvas id="track"></canvas>
+<canvas id="lane" class="on-notes"></canvas>
+<label id="empty" for="file">Drop a song here<small>or click to pick one. It stays on your computer.</small></label>
+<div id="desk" class="on-sections on-notes">
+<div id="bezel">
+<span><span class="on-notes"><output id="note_count">0</output> notes in </span><output id="count"></output> sections</span>
+<div id="arrange">
+<button type="button" value="line" data-tip="one long line" aria-label="one long line"><svg viewBox="0 0 24 24"><path d="M2 8h5v8H2zM9 8h6v8H9zM17 8h5v8h-5z"/></svg></button>
+<button type="button" value="rows" data-tip="a row for each section" aria-label="a row for each section"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM3 10h13v4H3zM3 16h18v4H3z"/></svg></button>
+<button type="button" value="boxes" data-tip="a box for each section, a line for each bar" aria-label="a box for each section, a line for each bar"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></button>
+</div>
+</div>
+<div id="board_room">
+<canvas id="board"></canvas>
+<div id="prompt">
+<i class="haze"></i>
+<h2>How is this song cut?</h2>
+<div class="lights">
+<button id="auto" type="button"><span class="shine"><svg viewBox="0 0 90 90"><path d="M8 14h74M12 42h20v12H12zM46 52h12v24H46zM70 40h10v14H70z"/></svg></span>auto sectionize</button>
+<button id="keep" type="button"><span class="shine"><svg viewBox="0 0 90 90"><path d="M8 14h74M10 44h12v22H10zM39 44h12v22H39zM68 44h12v22H68z"/></svg></span>8 bars each</button>
+</div>
+<small>or cut it yourself: click a bar in the strip above</small>
+</div>
+</div>
+</div>
+<div id="games" class="on-game">
+<i id="haze" class="haze"></i>
+<h2>Which game is it for?</h2>
+<div id="game_row" class="lights">
+<button type="button" data-game="osu"><span class="shine"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="41"/><circle class="full" cx="45" cy="45" r="29"/></svg></span>osu!</button>
+<button type="button" data-game="taiko"><span class="shine"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="41"/><path stroke-width="10" d="M45 21a24 24 0 1 0 .01 0V69"/></svg></span>osu!taiko</button>
+<button type="button" data-game="catch"><span class="shine"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="41"/><path stroke-width="14" d="M39.5 30h.01M39.5 60h.01M56 45h.01"/></svg></span>osu!catch</button>
+<button type="button" data-game="mania"><span class="shine"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="41"/><path stroke-width="9.5" d="M29.5 35v20M45 21v48M60.5 35v20"/></svg></span>osu!mania</button>
+<button type="button" data-game="tja"><span class="shine"><svg viewBox="0 0 90 90"><path d="M17 45h56q8 18 0 37H17q-8-19 0-37zM20 9l42 23M70 9 28 32"/></svg></span>TJA</button>
+</div>
+<small>osu! mode icons: ppy, CC BY-NC 4.0, redrawn</small>
+</div>
+</div>
+<div id="foot">
+<input id="scroll" type="range" step="any" aria-label="scroll">
+<button id="play" type="button" aria-pressed="false" disabled>play</button>
+<div id="says">
+<output id="status"></output>
+<span class="on-timing">wheel: scroll, Ctrl+wheel: zoom, drag BAR 1: offset, click: move the playhead, Space: play</span>
+<span class="on-sections">drag a cut: move it, left and right: jump, Ctrl+wheel: zoom, middle button: move the board, Space: play</span>
+<span class="on-notes">right button: erase, left and right: step, up and down: jump, Ctrl+wheel: zoom, middle button: move the board</span>
+</div>
+<ol id="lamps"><li>Timing</li><li>Game</li><li>Sections</li><li>Notes</li></ol>
+<button id="back" class="turn" type="button" hidden><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M17 2 6 12l11 10M34 2 23 12l11 10"/></svg><span>back to <b></b></span></button>
+<button id="next" class="turn" type="button"><span>next <b>Game</b></span><svg viewBox="0 0 40 24" aria-hidden="true"><path d="m6 2 11 10L6 22M23 2l11 10-11 10"/></svg></button>
+</div>
+<div id="tip" role="tooltip"></div>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+	"name": "w_oditor",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
+	"scripts": {
+		"start": "npm run build && node tools/serve.ts",
+		"build": "node tools/build.ts",
+		"typecheck": "node tools/check/typecheck.ts",
+		"control": "node tools/check/control.ts",
+		"arch": "node tools/check/arch.ts",
+		"test": "node --test \"tests/**/*.test.ts\"",
+		"size": "node tools/check/sizes.ts",
+		"style": "node tools/check/style.ts",
+		"check": "npm run typecheck && npm run control && npm run arch && npm run build && npm test && npm run size && npm run style",
+		"check:folder": "node tools/check/folder.ts",
+		"truth": "node tools/tempo_truth.ts"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.6",
+		"esbuild": "0.28.2",
+		"typescript": "7.0.2"
+	}
+}
