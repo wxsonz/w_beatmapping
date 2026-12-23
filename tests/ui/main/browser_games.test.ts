@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GAME_IDS, GAMES } from "../../../core/games/index.ts";
 import type { t_game } from "../../../shared/index.ts";
-import { cdp_drag, cdp_eval } from "../cdp.ts";
+import { cdp_call, cdp_drag, cdp_eval } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import { open_song, use_browser } from "./song_page.ts";
 
@@ -209,4 +209,41 @@ test("a branch: each way is written on its own, by the panel and the keys",
 	await press(page, "#undo");
 	assert.equal(await field(page, "way_shown"), "n");
 	assert.deepEqual(page.errors, []);
+});
+
+test("another game with the pointer on the board: the old note is gone",
+	async () =>
+{
+	/* 1. a drum chart and one for catch */
+	const page = await open_game("tja");
+
+	await press(page, "#keep");
+	await type_key(page, "Enter");
+	await press(page, "#back");
+	await press(page, "#back");
+	await press(page, "[data-game=catch]");
+	await press(page, "#next");
+	await new Promise((r) => setTimeout(r, 400));
+	assert.equal(await cdp_eval(page, "document.body.dataset.page"), "notes");
+	const [x, y] = await cdp_eval<number[]>(page, `(() => {
+		const r = document.getElementById("board").getBoundingClientRect();
+		return [r.left + r.width / 2, r.top + 40]; })()`);
+	const turn = async (chart: number): Promise<void> =>
+	{
+		await cdp_call(page.browser, "Input.dispatchMouseEvent",
+			{ type: "mouseMoved", x: x + chart, y }, page.session);
+		await picture(page);
+		await cdp_eval(page, `(() => {
+			const list = document.getElementById("charts");
+			list.selectedIndex = ${chart};
+			list.dispatchEvent(new Event("change")); })()`);
+		await picture(page);
+	};
+
+	/* 2. there and back, the pointer where a note would be written */
+	await turn(0);
+	await turn(1);
+	assert.deepEqual(page.errors, []);
+	assert.equal(await cdp_eval(page,
+		`document.getElementById("charts").options.length`), 2);
 });

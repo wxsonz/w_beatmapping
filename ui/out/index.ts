@@ -54,7 +54,8 @@ export function out_create(root: HTMLElement, calls: t_out_calls): t_out
 			tick.checked = c.is_in;
 			tick.addEventListener("change",
 				() => calls.toggle(c.id, tick.checked));
-			label.append(tick, make("span", `${c.name}, ${c.count} notes`));
+			label.append(tick, make("span",
+				`${c.name}, ${c.count} note${c.count === 1 ? "" : "s"}`));
 			return label;
 		}));
 		box.append(make("h3", card.label), make("p", card.tip), charts);

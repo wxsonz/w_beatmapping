@@ -89,15 +89,21 @@ export function peaks_range(
 
 	if (a >= b || to <= 0)
 		return null;
-	/* 2. the biggest pairs at most half as long; the samples when none is */
-	const level = p.levels.findLast((l) => l.span * 2 <= b - a);
+	/* 2. the biggest pairs at most half as long; the samples when none is.
+	 * This is asked for every px of a wave, so the level is worked out and
+	 * not looked for: each is twice the one before */
+	const nth = 31 - Math.clz32((b - a) / (2 * BASE));
+	const level = nth < 0 ? undefined
+		: p.levels[Math.min(nth, p.levels.length - 1)];
 	const span = level?.span ?? 1;
 	const lows = level?.lo ?? p.mono, highs = level?.hi ?? p.mono;
 
 	for (let i = Math.floor(a / span); i * span < b; i++)
 	{
-		lo = Math.min(lo, lows[i]);
-		hi = Math.max(hi, highs[i]);
+		if (lows[i] < lo)
+			lo = lows[i];
+		if (highs[i] > hi)
+			hi = highs[i];
 	}
 	return [lo, hi];
 }

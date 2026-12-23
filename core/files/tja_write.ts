@@ -2,7 +2,7 @@
 // for each bar.
 import
 {
-	BRANCH_WAYS, branches_show, branches_take,
+	BRANCH_WAYS, branches_at, branches_show, branches_take,
 } from "../branches/index.ts";
 import { MARK } from "../games/index.ts";
 import
@@ -92,8 +92,14 @@ function marks_of(chart: t_chart, timing: t_timing,
 	{
 		out.push({ tick: note.at, text: digit_of(note), is_cmd: false });
 		if (note.to > note.at)
-			out.push({ text: "8", is_cmd: false,
-				tick: note.to - (starts.has(note.to) ? APART : 0) });
+		{
+			/* it ends before its branch does: what is after that belongs to
+			 * all ways */
+			const cut = (branches_at(chart, note.at)?.to ?? Infinity) - APART;
+
+			out.push({ text: "8", is_cmd: false, tick: Math.min(cut,
+				note.to - (starts.has(note.to) ? APART : 0)) });
+		}
 	}
 	return out.sort((a, b) => a.tick - b.tick
 		|| Number(b.is_cmd) - Number(a.is_cmd));

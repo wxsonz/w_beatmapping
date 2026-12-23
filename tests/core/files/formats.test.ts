@@ -234,3 +234,24 @@ test("B1 tja: all three ways of a branch, there and back", () =>
 	assert.ok(files_lost(osz, { ...sheet, charts: [{ ...sheet.charts[0],
 		game: "taiko" }] }).some((what) => what.includes("ways")));
 });
+
+test("B1 simai: lengths go by the tempo where their note starts", () =>
+{
+	/* 1. the tempo doubles after one beat: in the wait, and in the hold */
+	const read = files_read([{ name: "maidata.txt", text: `&title=x
+&first=0
+&lv_5=1
+&inote_5=(120){4}1-5[4:2]/3h[4:2],(240),,,,,E` }], RATE)!;
+
+	assert.deepEqual(read.charts[0].notes.map((n) => [n.kind, n.to]),
+		[["slide", 5 * B], ["hold", 3 * B]]);
+	/* 2. written, they end where they did */
+	const sheet = { ...sheet_of("simai", "maimai"), timing: read.timing,
+		charts: [{ ...read.charts[0], id: "1" }] };
+	const [out] = FORMATS.find((f) => f.id === "simai")!.write(sheet);
+
+	assert.match(out.text, /1-5\[0\.5##1\]/);
+	assert.match(out.text, /3h\[#1\]/);
+	assert.deepEqual(files_read([out], RATE)!.charts[0].notes,
+		read.charts[0].notes);
+});

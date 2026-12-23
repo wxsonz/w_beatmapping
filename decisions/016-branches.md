@@ -18,4 +18,4 @@ Date: 2026-12-24
 - `#LEVELHOLD` is left out, and said so. Other formats get the way that is shown, and say so.
 
 ## Tested
-All 199 files there and back: 1,027 branches, 283,976 notes over all ways, one note lost in one file, 0.2 ms off at most, every speed the same.
+All 199 files there and back: 1,027 branches, 283,976 notes over all ways, none lost, 0.2 ms off at most, every speed the same.

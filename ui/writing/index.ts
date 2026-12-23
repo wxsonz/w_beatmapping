@@ -19,7 +19,7 @@ import
 	timing_bar_of, timing_bar_tick, timing_name, timing_tick_at, timing_tick_of,
 } from "../../core/timing/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
-import type { t_note, t_spot } from "../../shared/index.ts";
+import type { t_game, t_note, t_spot } from "../../shared/index.ts";
 import type { t_board } from "../board/index.ts";
 import type { t_key } from "../keys/index.ts";
 import
@@ -110,8 +110,9 @@ function tool_for(kinds: readonly t_kind[], now: string,
 
 export function writing_create(p: t_writing_parts): t_writing
 {
-	const h: { ghost: t_ghost | null; lane: number; heard: unknown } =
-		{ ghost: null, lane: 0, heard: null };
+	const h: { ghost: t_ghost | null; lane: number; heard: unknown;
+		game: t_game | null } =
+		{ ghost: null, lane: 0, heard: null, game: null };
 	const { session, player } = p;
 	const rate = (): number => session.now().song?.rate ?? 44100;
 	const now_tick = (): number =>
@@ -211,6 +212,13 @@ export function writing_create(p: t_writing_parts): t_writing
 
 		if (!is_known && game)
 			pen.set({ tool: GAMES[game].kinds[0].tool });
+		/* what is under the pointer was a note of the game before */
+		if (game !== h.game)
+		{
+			h.game = game;
+			h.ghost = null;
+			p.stage().set_ghost(null);
+		}
 		p.stage().set_song(timing, rate(), cuts);
 		p.bar().show(pen.now(), game);
 		show_chart();
