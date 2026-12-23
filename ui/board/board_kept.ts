@@ -15,10 +15,13 @@ export type t_kept_of =
 	readonly ratio: number;
 	readonly written: t_written;
 };
+/* what is to be drawn: from the top of the window, px */
+export type t_strip = { readonly from: number; readonly to: number };
 export type t_kept =
 {
+	/* `draw` is asked for the part that is not there yet */
 	readonly put: (g: CanvasRenderingContext2D, of: t_kept_of,
-		draw: (g: CanvasRenderingContext2D) => void) => void;
+		draw: (g: CanvasRenderingContext2D, strip: t_strip) => void) => void;
 	/* the next one is drawn, whatever it is made from */
 	readonly forget: () => void;
 };
@@ -39,30 +42,60 @@ export function board_is_kept(a: t_kept_of, b: t_kept_of): boolean
 		&& erased(a.written) === erased(b.written);
 }
 
+/* only scrolled up or down, by whole px of the screen: the part that comes
+ * into sight. null: all of it has to be drawn */
+export function board_strip(was: t_kept_of, now: t_kept_of): t_strip | null
+{
+	const px = (now.top - was.top) * now.ratio, by = Math.round(px);
+	const high = now.h / now.ratio, step = Math.abs(by) / now.ratio;
+
+	if (by === 0 || Math.abs(px - by) > 1e-3 || Math.abs(by) >= now.h
+		|| !board_is_kept({ ...was, top: now.top }, now))
+		return null;
+	return by > 0 ? { from: high - step, to: high } : { from: 0, to: step };
+}
+
 export function board_kept_create(): t_kept
 {
 	const held: { of: t_kept_of | null; g: CanvasRenderingContext2D | null } =
 		{ of: null, g: null };
+	/* 1. a picture of the right size, empty when it was not */
+	const sheet = (of: t_kept_of): CanvasRenderingContext2D =>
+	{
+		held.g ??= new OffscreenCanvas(1, 1).getContext("2d",
+			{ alpha: false }) as unknown as CanvasRenderingContext2D;
+		if (held.g.canvas.width !== of.w || held.g.canvas.height !== of.h)
+			Object.assign(held.g.canvas, { width: of.w, height: of.h });
+		held.g.setTransform(1, 0, 0, 1, 0, 0);
+		return held.g;
+	};
 
 	return {
 		put: (g, of, draw) =>
 		{
-			/* 1. drawn when it is made from something else */
-			if (!held.of || !held.g || !board_is_kept(held.of, of))
+			/* 2. made from something else: moved, or drawn whole */
+			if (!held.of || !board_is_kept(held.of, of))
 			{
-				held.g ??= new OffscreenCanvas(1, 1).getContext("2d",
-					{ alpha: false }) as unknown as CanvasRenderingContext2D;
-				if (held.g.canvas.width !== of.w
-					|| held.g.canvas.height !== of.h)
-					Object.assign(held.g.canvas, { width: of.w, height: of.h });
-				held.g.setTransform(of.ratio, 0, 0, of.ratio, 0, 0);
-				draw(held.g);
+				const strip = held.of && board_strip(held.of, of);
+				const { from, to } = strip ?? { from: 0, to: of.h / of.ratio };
+				const on = sheet(of);
+
+				if (strip)
+					on.drawImage(on.canvas, 0,
+						Math.round((held.of!.top - of.top) * of.ratio));
+				on.scale(of.ratio, of.ratio);
+				on.save();
+				on.beginPath();
+				on.rect(0, from, of.w / of.ratio, to - from);
+				on.clip();
+				draw(on, { from, to });
+				on.restore();
 				held.of = of;
 			}
-			/* 2. copied px by px */
+			/* 3. copied px by px */
 			g.save();
 			g.setTransform(1, 0, 0, 1, 0, 0);
-			g.drawImage(held.g.canvas, 0, 0);
+			g.drawImage(held.g!.canvas, 0, 0);
 			g.restore();
 		},
 		forget: () =>

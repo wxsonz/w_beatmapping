@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { games_note } from "../../../core/games/index.ts";
-import { board_is_kept } from "../../../ui/board/board_kept.ts";
+import { board_is_kept, board_strip } from "../../../ui/board/board_kept.ts";
 import type { t_kept_of } from "../../../ui/board/board_kept.ts";
 import { BOARD_EMPTY } from "../../../ui/board/board_notes.ts";
 
@@ -32,4 +32,19 @@ test("B14 drawn anew when anything in it is another", () =>
 		{ timing: { offset: 0, bpm: 120 } },
 		{ ghost: { ...GHOST, is_erase: true } }])
 		assert.ok(!board_is_kept(OF, with_written(more)), String(more));
+});
+
+test("B14 scrolled up or down, only what comes into sight is drawn", () =>
+{
+	const was = { ...OF, h: 200, top: 50, ratio: 2 };
+
+	/* 1. 100 px high on a screen with 2 px in each */
+	assert.deepEqual(board_strip(was, { ...was, top: 60 }),
+		{ from: 90, to: 100 });
+	assert.deepEqual(board_strip(was, { ...was, top: 49.5 }),
+		{ from: 0, to: 0.5 });
+	/* 2. all of it: half a px, too far, or something else too */
+	for (const more of [{ top: 50.25 }, { top: 150 }, { top: 50 },
+		{ top: 60, left: 1 }, { top: 60, plays: 1 }])
+		assert.equal(board_strip(was, { ...was, ...more }), null);
 });

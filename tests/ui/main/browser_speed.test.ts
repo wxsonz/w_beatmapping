@@ -66,6 +66,36 @@ function counted(page: t_page, ms: number)
 			calls: window.calls_made - calls }), ${ms}); })`);
 }
 
+/* in the page: how many px of two pictures differ, and between which rows */
+function unlike(a: string, b: string): string
+{
+	/* 1. both as numbers, then every px of one against the other's */
+	return `Promise.all(${JSON.stringify([a, b])}.map(async (url) =>
+	{
+		const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+		const g = new OffscreenCanvas(bitmap.width, bitmap.height)
+			.getContext("2d");
+		g.drawImage(bitmap, 0, 0);
+		return g.getImageData(0, 0, bitmap.width, bitmap.height);
+	})).then(([a, b]) =>
+	{
+		const rows = [];
+		let most = 0;
+		for (let i = 0; i < a.data.length; i += 4)
+		{
+			const far = Math.max(...[0, 1, 2].map((k) =>
+				Math.abs(a.data[i + k] - b.data[i + k])));
+			most = Math.max(most, far);
+			/* a step or two is how a round edge was rounded: nobody sees it */
+			if (far > 2)
+				rows.push(Math.floor(i / 4 / a.width));
+		}
+		return rows.length + " px" + (rows.length > 0 ? " in rows "
+			+ rows[0] + " to " + rows.at(-1) + " of " + a.height
+			+ ", by " + most : "");
+	})`;
+}
+
 /* a work with a drum chart that is far too full */
 function write_full(): void
 {
@@ -122,6 +152,39 @@ test("thousands of notes: playing and pointing do not draw them all",
 	assert.ok(calls / Math.max(1, frames) < CALLS_MOST, `${calls}/${frames}`);
 	/* 4. and none at rest */
 	assert.equal((await counted(page, 400)).frames, 0);
+	assert.deepEqual(page.errors, []);
+});
+
+test("scrolled a little at a time, the board is as if drawn at once",
+	async () =>
+{
+	/* 1. its boxes, a bar on each line, are higher than the window */
+	const page = await open_page();
+	const picture = `new Promise((r) => requestAnimationFrame(() =>
+		requestAnimationFrame(() => r(
+			document.getElementById("board").toDataURL()))))`;
+
+	write_full();
+	await pick_file(page, "full.wod");
+	await cdp_wait(page, `document.body.dataset.page === "notes"`, 8000);
+	await press(page, "#arrange [value=boxes]");
+	await new Promise((r) => setTimeout(r, 1200));
+	const first = await cdp_eval<string>(page, picture);
+
+	for (const by of [30, 47, 90, -25])
+		await cdp_eval(page, `document.getElementById("board").dispatchEvent(
+			new WheelEvent("wheel", { deltaY: ${by}, cancelable: true }))
+			&& ${picture}`);
+	const moved = await cdp_eval<string>(page, picture);
+
+	/* 2. another size and back: all of it is drawn anew, at the same place */
+	for (const height of ["50%", ""])
+		await cdp_eval(page, `document.getElementById("board").style.height =
+			"${height}", ${picture}`);
+	assert.notEqual(moved, first);
+	const fresh = await cdp_eval<string>(page, picture);
+
+	assert.equal(await cdp_eval(page, unlike(moved, fresh)), "0 px");
 	assert.deepEqual(page.errors, []);
 });
 

@@ -40,7 +40,7 @@ import type
 	t_arrangement, t_layout, t_line, t_rect, t_tile, t_zoom,
 } from "./board_layout.ts";
 import { board_kept_create } from "./board_kept.ts";
-import type { t_kept } from "./board_kept.ts";
+import type { t_kept, t_strip } from "./board_kept.ts";
 import { board_mark_draw } from "./board_mark.ts";
 import
 {
@@ -80,6 +80,8 @@ type t_held =
 	moves: t_move[];
 	left: number;
 	top: number;
+	/* px of the screen in one px of the page */
+	ratio: number;
 	head: number;
 	/* the section the playhead is in; -1: none */
 	plays: number;
@@ -125,9 +127,11 @@ function scroll_to(canvas: HTMLCanvasElement, h: t_held,
 	left: number, top: number): void
 {
 	const w = h.layout?.w ?? 0, tall = h.layout?.h ?? 0;
+	/* on whole px of the screen: then a picture can be moved and stay sharp */
+	const whole = (at: number): number => Math.round(at * h.ratio) / h.ratio;
 
-	h.left = Math.max(0, Math.min(w - canvas.clientWidth, left));
-	h.top = Math.max(0, Math.min(tall - canvas.clientHeight, top));
+	h.left = whole(Math.max(0, Math.min(w - canvas.clientWidth, left)));
+	h.top = whole(Math.max(0, Math.min(tall - canvas.clientHeight, top)));
 }
 
 /* moved by the scroll here, not by the canvas: zoomed far in, those numbers
@@ -202,6 +206,7 @@ function paint(canvas: HTMLCanvasElement, h: t_held, calls: t_board_calls,
 	const tall = Math.round(canvas.clientHeight * ratio);
 	const { look } = calls;
 
+	h.ratio = ratio;
 	/* 1. as sharp as the screen, and empty */
 	if (canvas.width !== w || canvas.height !== tall)
 		Object.assign(canvas, { width: w, height: tall });
@@ -222,16 +227,27 @@ function paint(canvas: HTMLCanvasElement, h: t_held, calls: t_board_calls,
 	}
 	/* 2. the sections, and the light of those that move over them */
 	const now_ms = calls.now_ms(), tiles = tiles_of(canvas, h, now_ms, stamps);
-	const draw = (on: CanvasRenderingContext2D): void =>
+	const draw = (on: CanvasRenderingContext2D, strip: t_strip): void =>
 	{
 		clear(on);
 		for (const { tile, s } of tiles)
-			board_tile_draw(on, tile, s, look);
+		{
+			/* a note may reach a little over its line */
+			const seen = tile.lines.map(({ y, h: high }, i) =>
+				(s.at.rect.y + y - high < strip.to
+					&& s.at.rect.y + y + 2 * high > strip.from
+					? s.seen[i] : null));
+
+			const { y, h: high } = s.at.rect;
+
+			if (y < strip.to && y + high > strip.from)
+				board_tile_draw(on, tile, { ...s, seen }, look);
+		}
 	};
 
 	if (h.moves.length > 0)
 	{
-		draw(g);
+		draw(g, { from: 0, to: canvas.clientHeight });
 		h.layout.tiles.forEach((tile, i) =>
 		{
 			const at = board_moment(h.moves[i], tile, now_ms);
@@ -346,7 +362,7 @@ export function board_create(
 		kind: "rows", layout: null, zoom: ZOOM_NONE, waves: new Map(),
 		written: BOARD_EMPTY, mark: null,
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
-		head: 0, plays: -1, is_held: false, frame: 0,
+		ratio: 1, head: 0, plays: -1, is_held: false, frame: 0,
 	};
 	const tools: t_tools = { glow: board_glow_create(calls.look),
 		stamps: note_stamps_create(calls.look, calls.pixel_ratio),

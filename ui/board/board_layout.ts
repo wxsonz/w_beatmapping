@@ -67,10 +67,10 @@ function as_line(
 {
 	const bar = LINE_BAR * zoom.x;
 	/* 1. as high as its lanes need, in the middle */
-	const h = Math.max(TOP_HEAD + 40,
+	const h = Math.round(Math.max(TOP_HEAD + 40,
 		Math.min(zoom.y * Math.max(LINE_HIGH,
-			TOP_HEAD + NUMBERS + rows * LANE_HIGH * 1.3), room.h - 2 * PAD));
-	const y = Math.max(PAD, (room.h - h) / 2);
+			TOP_HEAD + NUMBERS + rows * LANE_HIGH * 1.3), room.h - 2 * PAD)));
+	const y = Math.max(PAD, Math.round((room.h - h) / 2));
 	/* 2. one after the other */
 	const tiles = parts.map((p, i) => ({
 		...p, x: PAD + p.bar * bar + i * GAP, y, w: p.bars * bar, h,
@@ -92,7 +92,8 @@ function as_rows(
 	const fit = (room.h - 2 * PAD + GAP) / parts.length - GAP;
 	const low = Math.max(ROW_LOW, NUMBERS + rows * LANE_LOW);
 	const high = Math.max(ROW_HIGH, NUMBERS + rows * LANE_HIGH);
-	const h = zoom.y * Math.max(low, Math.min(high, fit));
+	/* heights are whole px: a picture moved by whole px stays as sharp */
+	const h = Math.round(zoom.y * Math.max(low, Math.min(high, fit)));
 	const tiles = parts.map((p, i) => ({
 		...p, x: PAD, y: PAD + i * (h + GAP), w: ROW_HEAD + p.bars * bar, h,
 		lines: [{ ...p, x: ROW_HEAD, y: 0, w: p.bars * bar, h }],
@@ -112,7 +113,7 @@ function as_boxes(
 	const across = Math.max(1, Math.floor(wide / (BOX_WIDE + GAP)));
 	const w = BOX_NUMBER + zoom.x
 		* Math.max(20, wide / across - GAP - BOX_NUMBER);
-	const line = zoom.y * Math.max(BOX_LINE, rows * LANE_BOX);
+	const line = Math.round(zoom.y * Math.max(BOX_LINE, rows * LANE_BOX));
 	const tiles: t_tile[] = [];
 	let y = PAD;
 
