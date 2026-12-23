@@ -365,7 +365,7 @@ export function board_create(
 		ratio: 1, head: 0, plays: -1, is_held: false, frame: 0,
 	};
 	const tools: t_tools = { glow: board_glow_create(calls.look),
-		stamps: note_stamps_create(calls.look, calls.pixel_ratio),
+		stamps: note_stamps_create(calls.look, () => h.ratio),
 		kept: board_kept_create() };
 	/* 1. one frame at a time, more only while something moves */
 	const redraw = (): void =>

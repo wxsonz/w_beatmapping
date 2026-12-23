@@ -7,8 +7,6 @@ import type { t_note_at, t_note_look } from "./index.ts";
 
 /* larger ones are few, and are drawn: a copy between two px is a bit soft */
 const STAMP_R = 14;
-/* so many sizes are kept before all are thrown away: zooming makes many */
-const STAMPS_MOST = 40;
 
 export type t_note_stamps = (g: CanvasRenderingContext2D, note: t_note,
 	at: t_note_at) => void;
@@ -16,7 +14,10 @@ export type t_note_stamps = (g: CanvasRenderingContext2D, note: t_note,
 export function note_stamps_create(
 	look: t_note_look, pixel_ratio: () => number): t_note_stamps
 {
-	const stamps = new Map<string, ImageBitmap>();
+	/* all of one size: the board has only one at a time. This is asked for
+	 * every note there is, so nothing is made to look one up */
+	const kept = { r: 0, ratio: 0, small: new Map<string, ImageBitmap>(),
+		big: new Map<string, ImageBitmap>() };
 	/* 1. one note in the middle of a sheet just as large, sharp on screen */
 	const make = (note: t_note, r: number, ratio: number): ImageBitmap =>
 	{
@@ -39,16 +40,21 @@ export function note_stamps_create(
 			return;
 		}
 		const ratio = pixel_ratio();
-		const key = `${note.kind} ${note.marks & MARK.big} ${at.r} ${ratio}`;
-		const kept = stamps.get(key) ?? make(note, at.r, ratio);
 
-		if (stamps.size >= STAMPS_MOST)
-			stamps.clear();
-		stamps.set(key, kept);
-		const size = kept.width / ratio;
+		if (at.r !== kept.r || ratio !== kept.ratio)
+		{
+			Object.assign(kept, { r: at.r, ratio });
+			kept.small.clear();
+			kept.big.clear();
+		}
+		const of = (note.marks & MARK.big) === 0 ? kept.small : kept.big;
+		const stamp = of.get(note.kind) ?? make(note, at.r, ratio);
+
+		of.set(note.kind, stamp);
+		const size = stamp.width / ratio;
 		const half = Math.ceil(at.r * NOTE_BIG_R / NOTE_R) + 1;
 
-		g.drawImage(kept, Math.round((at.x - half) * ratio) / ratio,
+		g.drawImage(stamp, Math.round((at.x - half) * ratio) / ratio,
 			Math.round((at.y - half) * ratio) / ratio, size, size);
 	};
 }
