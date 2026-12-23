@@ -39,7 +39,7 @@ export type t_note_at =
 	readonly to_x: number;
 };
 
-const BY_KIND: Partial<Record<t_note["kind"], t_note_colour>> =
+export const BY_KIND: Partial<Record<t_note["kind"], t_note_colour>> =
 {
 	don: "don", ka: "ka", roll: "roll", balloon: "balloon",
 	circle: "blue", slider: "green", spinner: "magenta",

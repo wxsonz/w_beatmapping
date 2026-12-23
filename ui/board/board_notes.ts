@@ -245,7 +245,7 @@ function draw_one(g: CanvasRenderingContext2D, note: t_note, at: t_at,
 	}
 	if (chart.game === "taiko" || chart.game === "tja")
 	{
-		s.stamps(g, note, at);
+		s.stamps.put(g, note, at);
 		return;
 	}
 	/* 2. a body as long as it lasts, and a head */
@@ -290,6 +290,9 @@ function putter(g: CanvasRenderingContext2D, line: t_line, chart: t_chart,
 		/* 2. its row; cut off where the line is, and far out of sight */
 		const from = Math.max(x, Math.min(0, part.from));
 
+		/* 3. a fainter one is not filled together with the others */
+		if (strong < 1)
+			s.stamps.end(g);
 		g.globalAlpha = light * strong;
 		draw_one(g, note, { r, x: line.x + from,
 			to_x: line.x + Math.min(to, line.w, part.to + 9),
@@ -298,6 +301,8 @@ function putter(g: CanvasRenderingContext2D, line: t_line, chart: t_chart,
 			tick_px: (to - x) / (note.to - note.at || 1),
 			wide: chart.game === "catch" ? high : (0.8 * high) / rows,
 		}, s);
+		if (strong < 1)
+			s.stamps.end(g);
 		g.globalAlpha = light;
 	};
 }
@@ -320,6 +325,7 @@ export function board_notes_draw(g: CanvasRenderingContext2D, line: t_line,
 	/* 2. the first one on top, as in the game */
 	for (let i = notes.length - 1; i >= 0; i--)
 		put(notes[i], ghost?.is_erase && ghost.note === notes[i] ? 0.35 : 1);
+	s.stamps.end(g);
 }
 
 /* the note a press would write */
