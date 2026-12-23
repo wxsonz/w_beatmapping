@@ -25,7 +25,7 @@ IIDX; TJA branches; storyboards and key sounds.
 ## Layout
 ```
 shared/     types and limits more than one folder uses; FIELDS.md
-core/       pure: games/ (what each game has) notes/ timing/ sections/ curve/ ways/ files/ (every format) project/ zip/ tempo/ peaks/ fft/ audio_header/
+core/       pure: games/ (what each game has) notes/ timing/ sections/ curve/ ways/ files/ (every format) project/ zip/ tags/ tempo/ peaks/ fft/ audio_header/
 ui/         the page; theme.css is its look, main.ts wires it. session/ owns the work; stage/ board/ track/ draw it; pen/ writing/ cutting/ change it; files_desk/ shelf/ out/ keep and export it; keys/ is every shortcut
 cursors/    the tools as pictures, on their keys and as the pointer
 fonts/      two OFL fonts, bundled into the look

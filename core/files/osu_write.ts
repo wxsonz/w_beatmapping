@@ -28,9 +28,17 @@ type t_ask =
 /* a slider needs its own speed when its length and its time do not fit */
 type t_drawn = { readonly line: string; readonly speed: number };
 
+/* osu! times a slider by the tempo at its start: over a change of tempo a
+ * beat is more px, or less */
 function px_a_beat(ask: t_ask, note: t_note): number
 {
-	return ask.sv * 100 * files_effect_at(ask.chart.effects, note.at).speed;
+	const { timing, rate } = ask.sheet;
+	const long = (timing_tick_at(timing, rate, note.to)
+		- timing_tick_at(timing, rate, note.at)) / rate;
+	const beats = (long * timing_bpm_at(timing, note.at)) / 60;
+
+	return ask.sv * 100 * files_effect_at(ask.chart.effects, note.at).speed
+		* beats / ((note.to - note.at) / BEAT_TICKS);
 }
 
 /* a stream moves sideways at will, a slider's ball always as fast: what is

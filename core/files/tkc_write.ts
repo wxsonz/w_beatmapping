@@ -7,12 +7,14 @@ import
 import type { t_chart, t_note, t_timing } from "../../shared/index.ts";
 import
 {
-	WHOLE, files_gcd, files_line, files_name, files_num,
+	WHOLE, files_line, files_name, files_num,
 } from "./files_shared.ts";
 import type { t_file, t_sheet } from "./files_shared.ts";
 import { tja_course } from "./tja.ts";
 
 const DEN_MOST = 192;
+/* a place this near to a part of a beat is on it: ticks are rounded */
+const ON_IT = 0.75;
 const KINDS: Record<string, string> = { Easy: "easy", Normal: "normal",
 	Hard: "hard", Oni: "oni", Edit: "ura" };
 
@@ -23,17 +25,19 @@ function place(t: t_timing, tick: number): string
 	const beat = WHOLE / timing_meter_at(t, bar).den;
 	const in_bar = tick - timing_bar_tick(t, bar);
 	const whole = Math.floor(in_bar / beat), rest = in_bar - whole * beat;
-	const by = files_gcd(rest, beat);
+	let num = 0, den = 1, off = rest;
 
-	/* 1. a part finer than the format has goes to the nearest it has */
-	if (beat / by <= DEN_MOST)
-		return `${bar + 1}:${whole}${rest > 0 ? `+${rest / by}/${beat / by}`
-			: ""}`;
-	const near = Math.min(DEN_MOST - 1, Math.round((rest / beat) * DEN_MOST));
-	const common = files_gcd(near, DEN_MOST);
+	/* 1. the first part of a beat it is on; else the nearest one there is */
+	for (let d = 1; d <= DEN_MOST && off > ON_IT; d++)
+	{
+		const n = Math.min(d - 1, Math.round((rest / beat) * d));
+		const far = Math.abs(rest - (n / d) * beat);
 
-	return `${bar + 1}:${whole}${near > 0
-		? `+${near / common}/${DEN_MOST / common}` : ""}`;
+		if (far < off)
+			[num, den, off] = [n, d, far];
+	}
+	/* 2. bars from 1, beats from 0 */
+	return `${bar + 1}:${whole}${num > 0 ? `+${num}/${den}` : ""}`;
 }
 
 function note_line(t: t_timing, note: t_note): string

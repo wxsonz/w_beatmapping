@@ -179,7 +179,7 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 }
 #volume_says { grid-area: says; display: flex; gap: 6px; align-items: center; }
 #more { margin-left: auto; display: flex; gap: 4px; }
-#more button { height: 23px; padding: 0 8px; font-size: 16px; margin: 0 0 3px; box-shadow: 0 2px var(--key-side); }
+#more button { height: 24px; padding: 0 8px; font-size: 16px; margin: 0 0 2px; box-shadow: 0 2px var(--key-side); }
 #volume_now { display: inline-block; min-width: 2em; }
 #meter {
 	--lamp: clamp(6px, 0.62vw, 12px);
@@ -439,7 +439,7 @@ fieldset { min-width: 0; }
 }
 :is(#panel, #meta) label { display: grid; gap: 3px; align-content: end; }
 :is(#panel, #meta) label.text { grid-column: 1 / -1; }
-:is(#panel, #meta) label.check { grid-column: 1 / -1; display: flex; }
+:is(#panel, #meta) label.check { grid-column: 1 / -1; display: flex; min-height: 26px; }
 :is(#panel, #meta) :is(input:not([type=checkbox]), select), #charts, #speed {
 	width: 100%; min-width: 0; height: 34px; padding: 0 8px; border: 0;
 	border-radius: 3px; background: #08090b; color: var(--readout);
@@ -557,6 +557,9 @@ body[data-page=sections] #track { height: 148px; }
 	color: var(--readout);
 }
 #bezel output { font: 400 17px/1 var(--big); margin-right: 3px; }
+#bezel > span {
+	min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 #arrange { display: flex; gap: 6px; }
 #arrange button, #bezel .row button { height: 32px; padding: 0 10px; font-size: 17px; }
 #charts_bar { height: 46px; }
@@ -614,7 +617,7 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 }
 #games h2, #prompt h2 { margin: 0; font: 400 clamp(18px, 1.8vw, 28px)/1.3 var(--big); }
 #games small {
-	position: absolute; right: 12px; bottom: 8px; opacity: 0.6;
+	position: absolute; right: 12px; bottom: 8px; opacity: 0.75;
 	font: 500 15px/1 var(--small);
 }
 .lights {
@@ -733,6 +736,12 @@ body:not([data-page=timing]) #scroll { display: none; }
 	outline: 3px solid var(--screen-one); outline-offset: 2px;
 }
 
+/* a game with many tools has no room for their words sooner */
+@media (max-width: 1640px) {
+	[data-page=notes] #pen_tools:has(:nth-child(9)) button {
+		font-size: 0; gap: 0; padding: 0 9px;
+	}
+}
 @media (max-width: 1420px) {
 	#name { width: 120px; }
 	#bar input[type=number] { width: 132px; font-size: 14.5px; }
@@ -742,13 +751,30 @@ body:not([data-page=timing]) #scroll { display: none; }
 	body:not([data-page=timing]) #name { width: 100px; }
 	#meter { --lamp: 6px; }
 	.tools button { padding: 0 9px 0 5px; }
-	[data-page=notes] .tools button { font-size: 0; gap: 0; padding: 0 7px; }
+	/* the pictures say it; the marks have none, so they keep their words */
+	[data-page=notes] #pen_tools button { font-size: 0; gap: 0; padding: 0 7px; }
 	.turn { min-width: 140px; padding: 0 12px; }
 }
 @media (max-width: 1100px) {
 	body[data-page=notes] { --panel: 220px; }
 	body[data-page=notes].no-panel { --panel: 0px; }
 	#says > .on-notes, #says > .on-sections { display: none; }
+	#lamps { gap: 10px; }
+	#lamps li:not([aria-current]) { font-size: 0; gap: 0; }
+	#foot { gap: 0 10px; }
+	.turn { min-width: 120px; gap: 8px; }
+}
+/* a small window: what is written on keeps the room, the hints are in "keys" */
+@media (max-height: 780px) {
+	body:is([data-page=sections], [data-page=notes]) #screen { min-height: 340px; }
+	#says > .on-notes, #says > .on-sections { display: none; }
+	#deck { padding: 6px 0 8px; }
+}
+@media (max-height: 640px) {
+	#lamps { display: none; }
+	.turn { height: 50px; }
+	#play { height: 44px; }
+	#foot { padding-bottom: 6px; }
 }
 @media (max-width: 760px) {
 	#deck { flex-direction: column-reverse; }

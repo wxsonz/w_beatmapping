@@ -13,3 +13,4 @@ The page is pictures on canvases. Who cannot see them well, cannot use a pointer
 - Colour is never all there is: ka has a ring, lanes have places, pressed keys are lower.
 - Options: less light and motion, more contrast, colours after Okabe and Ito. The system's own wish for less motion counts without asking.
 - The beat's light stays under 3 flashes a second and changes about 10%.
+- `tests/ui/main/browser_access.test.ts` opens every page at 1280x720 and at 960x540 (a usual screen at 200%): each control has a name, is 24 px at least, and is inside the window.

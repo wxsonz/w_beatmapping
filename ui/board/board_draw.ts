@@ -6,8 +6,12 @@ import type { t_look } from "../track/index.ts";
 import { ROW_HEAD, TOP_HEAD, board_is_box } from "./board_layout.ts";
 import type { t_line, t_rect, t_tile } from "./board_layout.ts";
 import type { t_moment } from "./board_motion.ts";
-import { board_grid_draw, board_notes_draw } from "./board_notes.ts";
-import type { t_part, t_written } from "./board_notes.ts";
+import
+{
+	board_ghost_draw, board_grid_draw, board_notes_draw,
+} from "./board_notes.ts";
+import type { t_line_look, t_part, t_written } from "./board_notes.ts";
+import type { t_note_stamps } from "../note/index.ts";
 
 /* the song as the board needs it: the sample at a bar or a part of one */
 export type t_song_bars =
@@ -115,6 +119,7 @@ export type t_tile_look =
 	/* for each of its lines the part in sight and its wave; null: none is */
 	readonly seen: readonly (t_seen | null)[];
 	readonly written: t_written;
+	readonly stamps: t_note_stamps;
 };
 export type t_seen = { readonly part: t_part; readonly wave: t_outline };
 
@@ -165,8 +170,33 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 			board_grid_draw(g, line, { part: seen.part, written: s.written },
 				look);
 		draw_bars(g, line, seen.part, look);
-		board_notes_draw(g, line,
-			{ part: seen.part, written: s.written }, look);
+		board_notes_draw(g, line, line_look(s, seen, look));
+	});
+	g.restore();
+}
+
+function line_look(s: t_tile_look, { part }: t_seen, look: t_look): t_line_look
+{
+	return { part, written: s.written, stamps: s.stamps, look };
+}
+
+/* over a tile that is there already: the note a press would write */
+export function board_tile_ghost(g: CanvasRenderingContext2D, tile: t_tile,
+	s: t_tile_look, look: t_look): void
+{
+	/* 1. inside its plate */
+	g.save();
+	g.translate(s.at.rect.x, s.at.rect.y);
+	g.beginPath();
+	g.rect(0, 0, tile.w, tile.h);
+	g.clip();
+	/* 2. on each line that is seen */
+	tile.lines.forEach((line, i) =>
+	{
+		const seen = s.seen[i];
+
+		if (seen)
+			board_ghost_draw(g, line, line_look(s, seen, look));
 	});
 	g.restore();
 }

@@ -5,6 +5,7 @@ import { NO_META, files_is_chart, files_read, files_retime }
 import type { t_read } from "../../core/files/index.ts";
 import { GAMES } from "../../core/games/index.ts";
 import { project_pack, project_unpack } from "../../core/project/index.ts";
+import { tags_read } from "../../core/tags/index.ts";
 import { zip_read } from "../../core/zip/index.ts";
 import type { t_chart } from "../../shared/index.ts";
 import { session_work } from "../session/index.ts";
@@ -162,7 +163,7 @@ export function files_desk_create(calls: t_files_calls): t_files_desk
 			return;
 		}
 		await save();
-		const sha = await calls.sha(await file.arrayBuffer())
+		const bytes = await file.arrayBuffer(), sha = await calls.sha(bytes)
 			|| `${file.name} ${file.size}`;
 		const before = given ? null
 			: (await shelf.list()).find((one) => one.id === sha);
@@ -171,8 +172,12 @@ export function files_desk_create(calls: t_files_calls): t_files_desk
 
 		h.song = { file, sha };
 		h.waiting = [];
-		calls.opened(read, work
-			?? session_work(file.name.replace(/\.[^.]+$/, "")), !work);
+		const fresh = session_work(file.name.replace(/\.[^.]+$/, ""));
+		const { title, artist } = tags_read(new Uint8Array(bytes));
+
+		/* new: named as its file says, else as the file is */
+		calls.opened(read, work ?? { ...fresh, meta: { ...fresh.meta, artist,
+			title: title || fresh.meta.title } }, !work);
 		h.saved = work_now();
 		/* it is only kept once it can be found again: with its work */
 		if (await shelf.keep(sha, file))

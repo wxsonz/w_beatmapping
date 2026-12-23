@@ -4,6 +4,9 @@
 import { MARK, SDVX } from "../../core/games/index.ts";
 import type { t_chart, t_note } from "../../shared/index.ts";
 
+export { note_stamps_create } from "./note_stamps.ts";
+export type { t_note_stamps } from "./note_stamps.ts";
+
 export const NOTE_R = 35;
 export const NOTE_BIG_R = 53;
 const FULL = 2 * Math.PI;

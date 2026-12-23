@@ -153,10 +153,11 @@ function slider_of(ask: t_ask, f: readonly string[], base: t_note): t_note
 	const drawn: t_note = { ...base, path, kind: "slider", hits,
 		shape: letter === usual ? "" : letter };
 	const curve = curve_of(drawn), px = files_float(f[7], curve.length);
-	const { timing, rate } = ask;
-	const end = base.at + (px * hits * BEAT_TICKS) / (ask.sv * 100 * speed);
-	const to = Math.max(base.at + 1,
-		files_tick(timing, rate, timing_tick_at(timing, rate, end)));
+	const { timing, rate } = ask, beats = (px * hits) / (ask.sv * 100 * speed);
+	/* by the tempo at its start, whatever comes after */
+	const long = (beats * 60 * rate) / timing_bpm_at(timing, base.at);
+	const to = Math.max(base.at + 1, files_tick(timing, rate,
+		timing_tick_at(timing, rate, base.at) + long));
 
 	/* 2. a drum's roll has no shape, a stream only its way sideways */
 	if (ask.game === "taiko")

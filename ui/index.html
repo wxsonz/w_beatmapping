@@ -23,7 +23,7 @@
 <feComposite in2="out" operator="arithmetic" k2="1" k3="1"/>
 </filter>
 </svg>
-<div id="deck">
+<header id="deck">
 <div id="bar">
 <h1>w_oditor</h1>
 <div class="group">
@@ -73,8 +73,8 @@
 <span id="more"><button id="options_key" type="button" aria-haspopup="dialog" data-tip="less light and motion, more contrast, other colours">options</button><button id="help_key" type="button" aria-haspopup="dialog" data-tip="every key on this page: ?">keys</button></span></div>
 <div id="knob" class="knob" data-tip="drag up or down, or use the wheel"><input id="volume" type="range" min="0" max="100" value="80" aria-label="volume"></div>
 </div>
-</div>
-<div id="screen">
+</header>
+<main id="screen">
 <canvas id="track" role="img" aria-label="the song as a waveform"></canvas>
 <canvas id="stage" class="on-notes" role="img" aria-label="the chart as it is played"></canvas>
 <label id="empty" for="file">Drop a song here<small>or click to pick one. It stays on your computer.</small><small>Charts too: .osz .osu .tja .memon maidata.txt .ksh</small></label>
@@ -122,8 +122,8 @@
 </div>
 <small>osu! mode icons: ppy, CC BY-NC 4.0, redrawn</small>
 </div>
-</div>
-<div id="foot">
+</main>
+<footer id="foot">
 <input id="scroll" type="range" step="any" aria-label="scroll">
 <div id="plays"><button id="play" type="button" aria-pressed="false" disabled>play</button>
 <select id="speed" aria-label="playing speed"><option value="1">1×</option><option value="0.75">0.75×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></div>
@@ -138,7 +138,7 @@
 <ol id="lamps"><li>Timing</li><li>Game</li><li>Sections</li><li>Notes</li><li>Export</li></ol>
 <button id="back" class="turn" type="button" hidden><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M17 2 6 12l11 10M34 2 23 12l11 10"/></svg><span>back to <b></b></span></button>
 <button id="next" class="turn" type="button"><span>next <b>Game</b></span><svg viewBox="0 0 40 24" aria-hidden="true"><path d="m6 2 11 10L6 22M23 2l11 10-11 10"/></svg></button>
-</div>
+</footer>
 <dialog id="help" aria-labelledby="help_title"><h2 id="help_title">Keys on this page</h2><dl id="key_list"></dl><button type="button" data-close>close</button></dialog>
 <dialog id="options" aria-labelledby="options_title"><h2 id="options_title">Options</h2>
 <label><input type="checkbox" data-option="is_calm"><span>less light and motion<small>nothing pulses, falls or slides in</small></span></label>

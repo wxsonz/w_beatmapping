@@ -165,3 +165,24 @@ test("B1 tja: odd grids and late tempos stay where they are", () =>
 	assert.deepEqual(files_read([out], RATE)!.charts[0].notes,
 		read.charts[0].notes);
 });
+
+test("B1 osu!: a slider over a change of tempo ends where it ends", () =>
+{
+	/* 1. one beat at 150, one at 200: 1.75 beats of 150 */
+	const roll = games_note({ kind: "roll", at: 8 * B, to: 10 * B });
+	const sheet: t_sheet = { ...sheet_of("tja", "tja"), charts: [{
+		...sheet_of("tja", "tja").charts[0], notes: [roll], effects: [] }] };
+	const [out] = FORMATS.find((f) => f.id === "osz")!.write(sheet);
+	const px = Number(out.text.trim().split("\n").at(-1)!.split(",")[7]);
+
+	assert.ok(Math.abs(px - 1.4 * 100 * 1.75) < 0.01, String(px));
+	/* 2. and it is read so; one that starts at 200 goes by that */
+	const late = games_note({ kind: "roll", at: 11 * B, to: 12 * B });
+	const two: t_sheet = { ...sheet, charts: [{ ...sheet.charts[0],
+		notes: [roll, late] }] };
+	const [again] = FORMATS.find((f) => f.id === "osz")!.write(two);
+	const late_px = again.text.trim().split("\n").at(-1)!.split(",")[7];
+
+	assert.equal(Number(late_px), 1.4 * 100);
+	assert.deepEqual(files_read([again], RATE)!.charts[0].notes, [roll, late]);
+});

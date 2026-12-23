@@ -13,14 +13,16 @@ import type
 {
 	t_hand, t_song, t_spot, t_timing,
 } from "../../shared/index.ts";
+import { note_stamps_create } from "../note/index.ts";
+import type { t_note_stamps } from "../note/index.ts";
 import type { t_look } from "../track/index.ts";
 import
 {
-	board_glow_create, board_outline, board_tile_draw,
+	board_glow_create, board_outline, board_tile_draw, board_tile_ghost,
 } from "./board_draw.ts";
 import type
 {
-	t_glow, t_seen, t_song_bars,
+	t_glow, t_seen, t_song_bars, t_tile_look,
 } from "./board_draw.ts";
 import
 {
@@ -37,6 +39,8 @@ import type
 {
 	t_arrangement, t_layout, t_line, t_rect, t_tile, t_zoom,
 } from "./board_layout.ts";
+import { board_kept_create } from "./board_kept.ts";
+import type { t_kept } from "./board_kept.ts";
 import { board_mark_draw } from "./board_mark.ts";
 import
 {
@@ -168,49 +172,86 @@ function seen_of(canvas: HTMLCanvasElement, h: t_held, tile: t_tile,
 	return seen;
 }
 
+/* what the board draws with, made once */
+type t_tools = { readonly glow: t_glow; readonly stamps: t_note_stamps;
+	readonly kept: t_kept };
+
+/* every section in sight, each as it is at this moment */
+function tiles_of(canvas: HTMLCanvasElement, h: t_held, now_ms: number,
+	stamps: t_note_stamps): { tile: t_tile; s: t_tile_look }[]
+{
+	return h.layout!.tiles.flatMap((tile, i) =>
+	{
+		const at = on_screen(h, board_moment(h.moves[i], tile, now_ms));
+		const { x, y, w, h: high } = at.rect;
+
+		if (x >= canvas.clientWidth || x + w <= 0 || y >= canvas.clientHeight
+			|| y + high <= 0 || (at.done <= 0 && h.moves[i]?.is_fall))
+			return [];
+		return [{ tile, s: { at, index: i, plays: i === h.plays,
+			seen: tile.lines.map((line) => seen_of(canvas, h, tile, line)),
+			written: h.written, stamps } }];
+	});
+}
+
 function paint(canvas: HTMLCanvasElement, h: t_held, calls: t_board_calls,
-	glow: t_glow): void
+	{ glow, stamps, kept }: t_tools): void
 {
 	const g = canvas.getContext("2d"), ratio = calls.pixel_ratio();
 	const w = Math.round(canvas.clientWidth * ratio);
 	const tall = Math.round(canvas.clientHeight * ratio);
+	const { look } = calls;
 
 	/* 1. as sharp as the screen, and empty */
 	if (canvas.width !== w || canvas.height !== tall)
 		Object.assign(canvas, { width: w, height: tall });
-	if (!g)
+	/* a window can be too small to have a board */
+	if (!g || w === 0 || tall === 0)
 		return;
-	g.setTransform(ratio, 0, 0, ratio, 0, 0);
-	g.fillStyle = calls.look.back;
-	g.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-	if (!h.layout)
-		return;
-	/* 2. the sections in sight, the light of those that move over them */
-	const now_ms = calls.now_ms();
-	const at = h.layout.tiles.map(
-		(tile, i) => board_moment(h.moves[i], tile, now_ms));
-
-	h.layout.tiles.forEach((tile, i) =>
+	const clear = (on: CanvasRenderingContext2D): void =>
 	{
-		const { x, y, w: wide, h: high } = at[i].rect;
-		const is_seen = x < h.left + canvas.clientWidth && x + wide > h.left
-			&& y < h.top + canvas.clientHeight && y + high > h.top;
+		on.fillStyle = look.back;
+		on.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+	};
 
-		if (is_seen && (at[i].done > 0 || !h.moves[i]?.is_fall))
-			board_tile_draw(g, tile, {
-				at: on_screen(h, at[i]), index: i, plays: i === h.plays,
-				seen: tile.lines.map((line) => seen_of(canvas, h, tile, line)),
-				written: h.written,
-			}, calls.look);
-	});
-	for (const one of at)
-		if (one.light > 0)
-			glow(g, on_screen(h, one));
-	/* 3. what a click would do, and the playhead */
+	g.setTransform(ratio, 0, 0, ratio, 0, 0);
+	if (!h.layout)
+	{
+		clear(g);
+		return;
+	}
+	/* 2. the sections, and the light of those that move over them */
+	const now_ms = calls.now_ms(), tiles = tiles_of(canvas, h, now_ms, stamps);
+	const draw = (on: CanvasRenderingContext2D): void =>
+	{
+		clear(on);
+		for (const { tile, s } of tiles)
+			board_tile_draw(on, tile, s, look);
+	};
+
+	if (h.moves.length > 0)
+	{
+		draw(g);
+		h.layout.tiles.forEach((tile, i) =>
+		{
+			const at = board_moment(h.moves[i], tile, now_ms);
+
+			if (at.light > 0)
+				glow(g, on_screen(h, at));
+		});
+		return;
+	}
+	/* 3. all at rest: the kept picture, and over it what a press would write,
+	 * what a click would do, and the playhead */
+	kept.put(g, { layout: h.layout, left: h.left, top: h.top, plays: h.plays,
+		w, h: tall, ratio, written: h.written }, draw);
+	if (h.written.ghost)
+		for (const { tile, s } of tiles)
+			board_tile_ghost(g, tile, s, look);
 	g.translate(-h.left, -h.top);
-	if (h.mark && h.moves.length === 0)
-		board_mark_draw(g, h.layout, h.mark, calls.look);
-	draw_head(g, h, calls.look);
+	if (h.mark)
+		board_mark_draw(g, h.layout, h.mark, look);
+	draw_head(g, h, look);
 }
 
 function head_bar(h: t_held): number
@@ -223,7 +264,7 @@ function draw_head(
 {
 	const at = point_of(h, head_bar(h));
 
-	if (!at || h.moves.length > 0)
+	if (!at)
 		return;
 	g.fillStyle = look.head;
 	g.fillRect(Math.round(at.x) - 1, at.y, 2, at.h);
@@ -307,14 +348,16 @@ export function board_create(
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
 		head: 0, plays: -1, is_held: false, frame: 0,
 	};
-	const glow = board_glow_create(calls.look);
+	const tools: t_tools = { glow: board_glow_create(calls.look),
+		stamps: note_stamps_create(calls.look, calls.pixel_ratio),
+		kept: board_kept_create() };
 	/* 1. one frame at a time, more only while something moves */
 	const redraw = (): void =>
 	{
 		h.frame ||= requestAnimationFrame(() =>
 		{
 			h.frame = 0;
-			paint(canvas, h, calls, glow);
+			paint(canvas, h, calls, tools);
 			if (h.moves.length === 0)
 				return;
 			if (h.moves.every((m) => board_is_over(m, calls.now_ms())))
@@ -329,6 +372,7 @@ export function board_create(
 		const room = { w: canvas.clientWidth, h: canvas.clientHeight };
 
 		h.layout = null;
+		tools.kept.forget();
 		h.waves.clear();
 		if (song && cuts && room.w > 0 && room.h > 0)
 			h.layout = board_layout(h.kind, { cuts, room, zoom,

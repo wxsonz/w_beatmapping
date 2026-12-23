@@ -8,7 +8,8 @@ import
 } from "../../core/timing/index.ts";
 import { BAR_BEATS, BEAT_TICKS } from "../../shared/index.ts";
 import type { t_chart, t_note, t_timing } from "../../shared/index.ts";
-import { note_colour, note_draw } from "../note/index.ts";
+import { note_colour } from "../note/index.ts";
+import type { t_note_stamps } from "../note/index.ts";
 import type { t_ghost } from "../pen/index.ts";
 import type { t_look } from "../track/index.ts";
 import { board_is_box } from "./board_layout.ts";
@@ -221,8 +222,17 @@ function draw_shape(g: CanvasRenderingContext2D, note: t_note, at: t_at,
 	g.stroke();
 }
 
+/* a line in sight, what is on it, and how it is drawn */
+export type t_line_look =
+{
+	readonly part: t_part;
+	readonly written: t_written;
+	readonly look: t_look;
+	readonly stamps: t_note_stamps;
+};
+
 function draw_one(g: CanvasRenderingContext2D, note: t_note, at: t_at,
-	s: { written: t_written; look: t_look }): void
+	s: t_line_look): void
 {
 	/* 1. what is picked has light around it */
 	const { x, to_x, y, r } = at, { look } = s;
@@ -235,7 +245,7 @@ function draw_one(g: CanvasRenderingContext2D, note: t_note, at: t_at,
 	}
 	if (chart.game === "taiko" || chart.game === "tja")
 	{
-		note_draw(g, note, at, look);
+		s.stamps(g, note, at);
 		return;
 	}
 	/* 2. a body as long as it lasts, and a head */
@@ -258,25 +268,20 @@ function draw_one(g: CanvasRenderingContext2D, note: t_note, at: t_at,
 	g.fillRect(x - r * 0.6, y - r, r * 1.2, 2 * r);
 }
 
-export function board_notes_draw(g: CanvasRenderingContext2D, line: t_line,
-	s: { part: t_part; written: t_written }, look: t_look): void
+/* what draws one note on a line; how strong, 0..1 */
+function putter(g: CanvasRenderingContext2D, line: t_line, chart: t_chart,
+	s: t_line_look): (note: t_note, strong: number) => void
 {
-	/* 1. the notes in sight, those too that began on the line before */
-	const { chart, timing, ghost, longest } = s.written, { part } = s;
-
-	if (!chart)
-		return;
+	/* 1. where its rows are */
+	const { part, written: { timing } } = s;
 	const r = board_note_r(line, s.written), light = g.globalAlpha;
 	const bar_px = line.w / line.bars, { top, high } = band(line);
 	const x_of = (tick: number): number =>
 		(timing_bar_of(timing, tick) - line.bar) * bar_px;
-	const tick_of = (px: number): number =>
-		timing_bar_tick(timing, line.bar + px / bar_px);
 	const rows = games_rows(chart.game, chart.keys);
 	const flat = line.y + line.h * (board_is_box(line) ? 0.5 : 0.62);
-	const notes = notes_between(chart.notes, tick_of(part.from - 2 * r),
-		tick_of(part.to + 2 * r), longest);
-	const put = (note: t_note, strong: number): void =>
+
+	return (note, strong) =>
 	{
 		const x = x_of(note.at), to = x_of(note.to);
 
@@ -292,13 +297,37 @@ export function board_notes_draw(g: CanvasRenderingContext2D, line: t_line,
 				* games_row_of(chart.game, chart.keys, note) : flat,
 			tick_px: (to - x) / (note.to - note.at || 1),
 			wide: chart.game === "catch" ? high : (0.8 * high) / rows,
-		}, { written: s.written, look });
+		}, s);
+		g.globalAlpha = light;
 	};
+}
 
-	/* 3. the first one on top, as in the game */
+export function board_notes_draw(g: CanvasRenderingContext2D, line: t_line,
+	s: t_line_look): void
+{
+	/* 1. the notes in sight, those too that began on the line before */
+	const { chart, timing, ghost, longest } = s.written, { part } = s;
+
+	if (!chart)
+		return;
+	const put = putter(g, line, chart, s);
+	const r = board_note_r(line, s.written), bar_px = line.w / line.bars;
+	const tick_of = (px: number): number =>
+		timing_bar_tick(timing, line.bar + px / bar_px);
+	const notes = notes_between(chart.notes, tick_of(part.from - 2 * r),
+		tick_of(part.to + 2 * r), longest);
+
+	/* 2. the first one on top, as in the game */
 	for (let i = notes.length - 1; i >= 0; i--)
 		put(notes[i], ghost?.is_erase && ghost.note === notes[i] ? 0.35 : 1);
-	if (ghost && !ghost.is_erase)
-		put(ghost.note, 0.55);
-	g.globalAlpha = light;
+}
+
+/* the note a press would write */
+export function board_ghost_draw(g: CanvasRenderingContext2D, line: t_line,
+	s: t_line_look): void
+{
+	const { chart, ghost } = s.written;
+
+	if (chart && ghost && !ghost.is_erase)
+		putter(g, line, chart, s)(ghost.note, 0.55);
 }

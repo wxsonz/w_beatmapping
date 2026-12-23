@@ -154,3 +154,66 @@ test("a chart first, then its song; and one more on top", async () =>
 	assert.deepEqual(await cdp_eval(page, CHARTS), ["TJA: Hard"]);
 	assert.deepEqual(page.errors, []);
 });
+
+test("B5 a folder keeps up with what is written", async () =>
+{
+	/* 1. the browser's own store stands in for the folder that is picked */
+	const page = await open_song();
+	const click = (card: string): Promise<unknown> => cdp_eval(page,
+		`[...document.querySelectorAll("#out button")].filter((e) =>
+			e.textContent === "into a folder")[${card}].click()`);
+	const lines = `(async () => {
+		const top = await navigator.storage.getDirectory();
+		const out = {};
+		for await (const [name, dir] of top.entries())
+			for await (const [file, h] of dir.entries())
+				out[name + "/" + file] = file.endsWith(".osu")
+					? (await (await h.getFile()).text())
+						.split("[HitObjects]")[1].trim().split("\\n").length
+					: (await h.getFile()).size;
+		return out; })()`;
+
+	await cdp_eval(page, `window.showDirectoryPicker = () =>
+		navigator.storage.getDirectory()`);
+	await press(page, "#next");
+	await press(page, "[data-game=osu]");
+	await press(page, "#next");
+	await type_key(page, "Home");
+	await type_key(page, "Enter");
+	await press(page, "#next");
+	await click("0");
+	await cdp_wait(page, `document.getElementById("status").textContent
+		.endsWith("and again after every change")`);
+	const first = await cdp_eval<Record<string, number>>(page, lines);
+	const chart = Object.keys(first).find((name) => name.endsWith(".osu"))!;
+
+	assert.equal(Object.keys(first).length, 2, JSON.stringify(first));
+	assert.equal(first[chart], 1);
+	/* 2. one more note: written there without being asked */
+	await press(page, "#back");
+	await type_key(page, "ArrowRight");
+	await type_key(page, "Enter");
+	await cdp_wait(page, `${lines}.then((all) =>
+		all[${JSON.stringify(chart)}] === 2)`, 6000);
+	assert.deepEqual(page.errors, []);
+});
+
+test("B7 a new song is called what its file says", async () =>
+{
+	/* two silent seconds, made by ffmpeg with a title and an artist */
+	const page = await open_page(), name = "tagged.opus";
+	const tagged = new URL(`files/${name}`, import.meta.url);
+
+	writeFileSync(join(page_dir(), name), readFileSync(tagged));
+	await pick_file(page, name);
+	await cdp_wait(page, `document.body.classList.contains("has-song")
+		&& !document.getElementById("next").disabled`);
+	await press(page, "#next");
+	await press(page, "[data-game=osu]");
+	await press(page, "#next");
+	await press(page, "#next");
+	assert.deepEqual(await cdp_eval(page, `["title", "artist"].map((id) =>
+		document.querySelector(\`#meta [data-id=meta_\${id}]\`).value)`),
+	["夢 Labyrinth", "Ann"]);
+	assert.deepEqual(page.errors, []);
+});
