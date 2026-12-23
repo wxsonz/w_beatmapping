@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lane_scale } from "../../../ui/lane/index.ts";
+import { lane_scale } from "../../../ui/stage/index.ts";
 
 test("B1 the drum game's proportions at any width", () =>
 {

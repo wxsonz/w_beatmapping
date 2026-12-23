@@ -2,21 +2,18 @@
 // numbers first and the waveform small under them.
 import { peaks_range } from "../../core/peaks/index.ts";
 import type { t_peaks } from "../../core/peaks/index.ts";
-import { BAR_BEATS, BEAT_TICKS } from "../../shared/index.ts";
-import type { t_note } from "../../shared/index.ts";
-import { note_draw } from "../note/index.ts";
-import type { t_ghost } from "../pen/index.ts";
 import type { t_look } from "../track/index.ts";
 import { ROW_HEAD, TOP_HEAD, board_is_box } from "./board_layout.ts";
 import type { t_line, t_rect, t_tile } from "./board_layout.ts";
 import type { t_moment } from "./board_motion.ts";
+import { board_grid_draw, board_notes_draw } from "./board_notes.ts";
+import type { t_part, t_written } from "./board_notes.ts";
 
-/* the song as the board needs it: bar 0 starts at `from`, samples */
+/* the song as the board needs it: the sample at a bar or a part of one */
 export type t_song_bars =
 {
 	readonly peaks: t_peaks;
-	readonly from: number;
-	readonly bar_len: number;
+	readonly at: (bar: number) => number;
 };
 /* the wave's lowest and highest at every px of a line, -1..1 */
 export type t_outline = Float32Array;
@@ -38,22 +35,21 @@ const GLOW_MOST = 0.8;
 const SPLIT = [4, 20];
 const TAIL = 150;
 
-/* the part of a line that is in sight, px from its left */
-export type t_part = { readonly from: number; readonly to: number };
-
 export function board_outline(
 	s: t_song_bars, line: t_line, part: t_part): t_outline
 {
 	/* 1. as many steps as px, each its lowest and highest */
 	const wide = Math.max(1, Math.ceil(part.to - part.from));
 	const out = new Float32Array(2 * wide);
-	const step = (line.bars * s.bar_len) / line.w;
-	const start = s.from + line.bar * s.bar_len + part.from * step;
+	const step = line.bars / line.w, first = line.bar + part.from * step;
+	let to = s.at(first);
 
 	for (let x = 0; x < wide; x++)
 	{
-		const r = peaks_range(s.peaks, start + x * step,
-			start + (x + 1) * step);
+		const from = to;
+
+		to = s.at(first + (x + 1) * step);
+		const r = peaks_range(s.peaks, from, to);
 
 		out[2 * x] = (r?.[0] ?? 0) / (s.peaks.loudest || 1);
 		out[2 * x + 1] = (r?.[1] ?? 0) / (s.peaks.loudest || 1);
@@ -108,80 +104,6 @@ function draw_bars(g: CanvasRenderingContext2D, line: t_line, part: t_part,
 			g.fillText(String(line.bar + i + 1), is_box ? 10
 				: Math.max(x, line.x + part.from) + 7, high);
 	}
-}
-
-/* the grid notes are written on: beats, then their parts, each kind coming
- * in with the room between its lines */
-function draw_grid(g: CanvasRenderingContext2D, line: t_line,
-	s: { part: t_part; snap: number }, look: t_look): void
-{
-	const beat_px = line.w / line.bars / BAR_BEATS, was = g.globalAlpha;
-
-	/* 1. the parts first, the beats over them; a bar has its own line */
-	g.fillStyle = look.beat;
-	for (const [parts, light] of [[s.snap, 0.4], [1, 0.55]])
-	{
-		const px = beat_px / parts;
-		const share = Math.min(1, Math.max(0, (px - 7) / 12));
-
-		if (share === 0)
-			continue;
-		g.globalAlpha = was * light * share;
-		for (let n = Math.ceil(s.part.from / px); n * px <= s.part.to; n++)
-			if (n % (parts * BAR_BEATS) !== 0)
-				g.fillRect(line.x + n * px, line.y + line.h * 0.3, 1,
-					line.h * 0.7);
-	}
-	g.globalAlpha = was;
-}
-
-/* what is written: the notes, the one a press would write, the grid */
-export type t_written =
-{
-	readonly notes: readonly t_note[];
-	readonly ghost: t_ghost | null;
-	/* parts of a beat; 0: nothing is written on this page, so no grid */
-	readonly snap: number;
-};
-
-/* a small note's radius on a line, px */
-export function board_note_r(line: t_line): number
-{
-	const beat_px = line.w / line.bars / BAR_BEATS;
-
-	return Math.max(1.5, Math.min(line.h * 0.23, beat_px * 0.2));
-}
-
-function draw_notes(g: CanvasRenderingContext2D, line: t_line,
-	s: { part: t_part; written: t_written }, look: t_look): void
-{
-	const tick_px = line.w / line.bars / BAR_BEATS / BEAT_TICKS;
-	const zero = line.bar * BAR_BEATS * BEAT_TICKS;
-	const r = board_note_r(line), was = g.globalAlpha;
-	const { notes, ghost } = s.written;
-	/* 1. a roll over the line's end goes on on the next one */
-	const put = (note: t_note, light: number): void =>
-	{
-		const x = (note.at - zero) * tick_px, to = (note.to - zero) * tick_px;
-		const is_long = note.to > note.at;
-
-		if (to < s.part.from - 2 * r || x > s.part.to + 2 * r
-			|| (is_long ? to <= 0 : x < 0) || x >= line.w)
-			return;
-		g.globalAlpha = was * light;
-		note_draw(g, note, {
-			r, x: line.x + Math.max(x, Math.min(0, s.part.from)),
-			to_x: line.x + Math.min(to, line.w),
-			y: line.y + line.h * (board_is_box(line) ? 0.5 : 0.62),
-		}, look);
-	};
-
-	/* 2. the first one on top, as in the game */
-	for (const note of notes.toReversed())
-		put(note, ghost?.is_erase && ghost.note === note ? 0.35 : 1);
-	if (ghost && !ghost.is_erase)
-		put(ghost.note, 0.55);
-	g.globalAlpha = was;
 }
 
 export type t_tile_look =
@@ -240,9 +162,11 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 		});
 		g.globalAlpha = done ** 3;
 		if (s.written.snap > 0)
-			draw_grid(g, line, { part: seen.part, snap: s.written.snap }, look);
+			board_grid_draw(g, line, { part: seen.part, written: s.written },
+				look);
 		draw_bars(g, line, seen.part, look);
-		draw_notes(g, line, { part: seen.part, written: s.written }, look);
+		board_notes_draw(g, line,
+			{ part: seen.part, written: s.written }, look);
 	});
 	g.restore();
 }

@@ -7,7 +7,7 @@ import
 import type { t_layout } from "../../../ui/board/board_layout.ts";
 
 const ROOM = { w: 1200, h: 500 }, BARS = 33;
-const SONG = { cuts: [0, 8, 12, 28], bars: BARS, room: ROOM,
+const SONG = { cuts: [0, 8, 12, 28], bars: BARS, room: ROOM, rows: 1,
 	zoom: ZOOM_NONE };
 
 function overlap(l: t_layout): boolean

@@ -1,6 +1,6 @@
 // The pointer on the board: with a hand that writes, a press goes to the pen;
 // else a drag moves the board and a click is a click.
-import type { t_hand, t_spot } from "../../shared/index.ts";
+import type { t_hand, t_note, t_spot } from "../../shared/index.ts";
 
 /* a press that moved less than this is a click */
 const CLICK_PX = 3;
@@ -11,6 +11,8 @@ export type t_board_pointer =
 	readonly hand: () => t_hand;
 	/* where in the song a point of the canvas is, null beside the bars */
 	readonly spot: (x: number, y: number) => t_spot | null;
+	/* the notes in a box over the board, its corners with the scrolling */
+	readonly inside: (a: t_corner, b: t_corner) => readonly t_note[];
 	readonly scroll: () => { left: number; top: number };
 	readonly scroll_to: (left: number, top: number) => void;
 	/* the wheel without Ctrl, px */
@@ -25,8 +27,10 @@ export type t_board_pointer =
 	readonly hold: (is_held: boolean) => void;
 };
 
+export type t_corner = { readonly x: number; readonly y: number };
 type t_drag =
-	| { kind: "pen" }
+	/* from where, and the last place it was on */
+	| { kind: "pen"; from: t_corner; spot: t_spot }
 	| { kind: "pan"; x: number; y: number; left: number; top: number;
 		has_moved: boolean };
 
@@ -74,8 +78,11 @@ export function board_pointer(
 		p.hold(true);
 		if (is_pen && e.button !== 1 && spot)
 		{
-			held.drag = { kind: "pen" };
-			p.press(spot, e.button === 2);
+			const { left, top } = p.scroll();
+
+			held.drag = { kind: "pen", spot,
+				from: { x: e.offsetX + left, y: e.offsetY + top } };
+			p.press({ ...spot, is_more: e.shiftKey }, e.button === 2);
 			return;
 		}
 		held.drag = { kind: "pan", x: e.offsetX, y: e.offsetY,
@@ -87,8 +94,15 @@ export function board_pointer(
 
 		if (!d)
 			p.point(spot);
-		else if (d.kind === "pen" && spot)
-			p.drag(spot);
+		else if (d.kind === "pen")
+		{
+			/* a box goes on beside the bars, a note stays where it was */
+			const { left, top } = p.scroll();
+
+			d.spot = spot ?? d.spot;
+			p.drag({ ...d.spot, is_more: e.shiftKey, inside: p.inside(d.from,
+				{ x: e.offsetX + left, y: e.offsetY + top }) });
+		}
 		if (d?.kind !== "pan")
 			return;
 		const dx = e.offsetX - d.x, dy = e.offsetY - d.y;

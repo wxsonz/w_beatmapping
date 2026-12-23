@@ -1,8 +1,7 @@
 // The sections on the track: a ribbon over the waveform, a block a section.
 import { sections_bar_at, sections_bars } from "../../core/sections/index.ts";
 import type { t_mark } from "../../core/sections/index.ts";
-import { timing_beat_at } from "../../core/timing/index.ts";
-import { BAR_BEATS } from "../../shared/index.ts";
+import { timing_bar_at } from "../../core/timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 import type { t_look } from "./track_draw.ts";
 import { TAG, track_view_sample, track_view_x } from "./track_view.ts";
@@ -32,8 +31,7 @@ const LENGTH_PX = 104;
 
 function bar_x(s: t_sections, bar: number): number
 {
-	return track_view_x(s.view,
-		timing_beat_at(s.timing, s.rate, bar * BAR_BEATS));
+	return track_view_x(s.view, timing_bar_at(s.timing, s.rate, bar));
 }
 
 /* the bar whose start is nearest, 0 when there is none to cut at */

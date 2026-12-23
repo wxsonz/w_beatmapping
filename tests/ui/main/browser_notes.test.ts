@@ -65,32 +65,41 @@ async function on_board(page: t_page): Promise<(beat: number) => t_at>
 /* where a beat is on the lane, the playhead on beat 0 */
 async function on_lane(page: t_page): Promise<(beat: number) => t_at>
 {
-	const [left, top, width, height] = await box(page, "lane");
+	const [left, top, width, height] = await box(page, "stage");
 	const k = width / 1920;
 
 	return (beat) => [Math.round(left + (413 + 250 * beat) * k),
 		Math.round(top + height / 2)];
 }
 
-test("no next without a lane game, and past the question it is 8", async () =>
+test("the length of 8 past the question, and a chart for each game",
+	async () =>
 {
+	/* 1. past the question without an answer: 8 bars each */
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=osu]");
-	assert.equal(await cdp_eval(page,
-		`document.getElementById("next").disabled`), true);
-	assert.match(await cdp_eval(page,
-		`document.getElementById("status").textContent`), /osu!taiko and TJA/);
-	await press(page, "#back");
 	await press(page, "[data-game=tja]");
 	await press(page, "#next");
 	assert.deepEqual(await cdp_eval(page, `[document.body.dataset.page,
 		document.getElementById("count").value,
 		document.querySelector("#back b").textContent,
 		document.querySelector("[aria-current=step]").textContent,
-		document.getElementById("next").checkVisibility()]`),
-	["notes", "2", "Sections", "Notes", false]);
+		document.querySelector("#next b").textContent]`),
+	["notes", "2", "Sections", "Notes", "Export"]);
+	/* 2. an empty chart changes its game, one with notes stays */
+	const charts = `[...document.querySelectorAll("#charts option")]
+		.map((one) => one.textContent)`;
+
+	await press(page, "#game");
+	await press(page, "[data-game=maimai]");
+	assert.deepEqual(await cdp_eval(page, charts), ["maimai: EXPERT"]);
+	await press(page, "#next");
+	await type_key(page, "Digit3");
+	await press(page, "#game");
+	await press(page, "[data-game=osu]");
+	assert.deepEqual(await cdp_eval(page, charts),
+		["maimai: EXPERT", "osu!: Insane"]);
 	assert.deepEqual(page.errors, []);
 });
 
@@ -110,11 +119,11 @@ test("every tool has its own pointer, on its key too", async () =>
 		seen.add(await cursor(page, "board"));
 	}
 	await press(page, "#next");
-	for (const tool of ["don", "ka", "roll", "balloon", "erase"])
+	for (const tool of ["pick", "don", "ka", "roll", "balloon", "erase"])
 	{
 		await press(page, `#pen_tools [value=${tool}]`);
-		assert.equal(await cursor(page, "board"), await cursor(page, "lane"));
-		const at = await cursor(page, "lane");
+		assert.equal(await cursor(page, "board"), await cursor(page, "stage"));
+		const at = await cursor(page, "stage");
 		const icon = await cdp_eval<string>(page, `getComputedStyle(
 			document.querySelector("#pen_tools [value=${tool}] i"))
 			.backgroundImage`);
@@ -122,7 +131,7 @@ test("every tool has its own pointer, on its key too", async () =>
 		assert.ok(at.startsWith(icon), tool);
 		seen.add(at);
 	}
-	assert.equal(seen.size, 8);
+	assert.equal(seen.size, 9);
 	assert.ok([...seen].every((c) => c.startsWith(`url("data:image/svg`)));
 });
 
@@ -160,8 +169,8 @@ test("notes on the board and on the lane, moved, erased, undone", async () =>
 		await press(page, "#undo");
 		assert.equal(await notes(page), left);
 	}
-	assert.equal(await cdp_eval(page,
-		`document.getElementById("undo").disabled`), true);
+	assert.doesNotMatch(await cdp_eval(page,
+		`document.getElementById("undo").dataset.tip`), /the notes/);
 	assert.deepEqual(page.errors, []);
 });
 
@@ -188,13 +197,13 @@ test("closer: what is under the pointer stays, and rests cost nothing",
 	assert.equal(await cdp_eval(page, `new Promise((r) => {
 		const from = window.frames_run;
 		setTimeout(() => r(window.frames_run - from), 300); })`), 0);
-	/* 3. the top fits in one row, on a small screen with all of it shown */
+	/* 3. the tools fit in one row, on a small screen with all of it shown */
 	await press(page, "[value=balloon]");
 	await cdp_call(page.browser, "Emulation.setDeviceMetricsOverride",
 		{ width: 1280, height: 760, deviceScaleFactor: 1, mobile: false },
 		page.session);
 	assert.ok(await cdp_eval(page, `(() => { const top = (id) =>
 		document.getElementById(id).getBoundingClientRect().bottom;
-		return Math.abs(top("undo") - top("big")) < 6; })()`));
+		return Math.abs(top("pen_tools") - top("hits_field")) < 8; })()`));
 	assert.deepEqual(page.errors, []);
 });

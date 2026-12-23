@@ -16,9 +16,17 @@ export const WORDS =
 	"song-not-audio": "this browser cannot play that file",
 	"game": "",
 	"sections": "",
-	"no-lane": "next is only for osu!taiko and TJA so far:"
-		+ " the other games are not built yet",
 	"notes": "",
+	"export": "",
+	"not-ours": "no song and no chart in there: drop an audio file, .osz,"
+		+ " .osu, .tja, .memon, maidata.txt, .ksh or .wod",
+	"chart-first": "that is a chart: now drop its song",
+	"chart-broken": "that chart could not be read",
+	"as-left": "here it is as you left it",
+	"gone": "the song itself is not kept here any more: drop it again",
+	"not-saved": "this browser does not keep the work:"
+		+ " download it on the export page",
+	"no-folder": "nothing was written: the folder could not be used",
 	"finding": "listening for where the song changes",
 	"found": "cut where the song changes: check them by ear",
 } as const;

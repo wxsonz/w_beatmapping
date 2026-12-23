@@ -84,19 +84,20 @@ test("the game is asked for, then the song is cut", async () =>
 {
 	/* 1. next asks for the game, and goes no further without one */
 	const page = await open_song();
-	const nav = "#back, #next, #detect, #every, #find, #undo,"
+	const nav = "#back, #next, #detect, #every, #find,"
 		+ "#auto, #keep, [data-game]";
 
 	assert.deepEqual(await seen(page, nav), ["detect", "next"]);
 	await press(page, "#next");
 	assert.deepEqual(await seen(page, nav),
-		["osu", "taiko", "catch", "mania", "tja", "back", "next"]);
+		["osu", "taiko", "catch", "mania", "tja", "jubeat", "maimai", "sdvx",
+			"back", "next"]);
 	assert.equal(await cdp_eval(page,
 		`document.getElementById("next").disabled`), true);
 	/* 2. a game leads to the sections: 13 bars, so 8 and 5 */
 	await press(page, "[data-game=taiko]");
 	assert.deepEqual(await seen(page, nav),
-		["every", "find", "undo", "auto", "keep", "back", "next"]);
+		["every", "find", "auto", "keep", "back", "next"]);
 	assert.equal(await cdp_eval(page,
 		`document.getElementById("game").textContent`), "osu!taiko");
 	await press(page, "#keep");
@@ -119,13 +120,12 @@ test("the game is asked for, then the song is cut", async () =>
 	assert.equal(await count(page), 1);
 	/* undone one by one: the join, all of the drag, the two clicks,
 	 * and back to the question */
-	for (const left of [2, 2, 3, 2, 1])
+	for (const left of [2, 2, 3, 2])
 	{
 		await press(page, "#undo");
 		assert.equal(await count(page), left);
 	}
-	assert.equal(await cdp_eval(page,
-		`document.getElementById("undo").disabled`), true);
+	await press(page, "#undo");
 	assert.deepEqual(await seen(page, "#auto, #keep"), ["auto", "keep"]);
 	/* 5. nothing runs while nothing changes */
 	const frames = `new Promise((r) => setTimeout(() => {
@@ -165,10 +165,10 @@ test("the sections' tools: a length, a search, cuts by ear", async () =>
 	await cdp_eval(page, `const every = document.getElementById("every");
 		every.value = "5"; every.dispatchEvent(new Event("change"))`);
 	assert.equal(await count(page), 3);
-	/* 2. right goes to bar 1, then to the cut at bar 6, where Enter does
+	/* 2. down goes to bar 1, then to the cut at bar 6, where Enter does
 	 * nothing; to listen from bar 8 moves on, and there Enter cuts */
-	await type_key(page, "ArrowRight");
-	await type_key(page, "ArrowRight");
+	await type_key(page, "ArrowDown");
+	await type_key(page, "ArrowDown");
 	await type_key(page, "Enter");
 	assert.equal(await count(page), 3);
 	const at = await ribbon_at(page), [x, y] = at(7);
@@ -233,7 +233,7 @@ test("auto sectionize: they fall, are arranged, and play", async () =>
 	await cdp_wait(page, `Math.abs(${per_px} * ${TRACK}.clientWidth
 		- ${SONG.secs * SONG.rate}) < 2 && innerWidth === 1280`, 3000);
 	assert.ok(await cdp_eval(page, `Math.abs(
-		document.getElementById("undo").getBoundingClientRect().top
+		document.getElementById("cut_tools").getBoundingClientRect().top
 		- document.getElementById("find").getBoundingClientRect().top) < 2`));
 	/* 3. to listen, a click on a section plays it; Space pauses */
 	await press(page, "[value=listen]");

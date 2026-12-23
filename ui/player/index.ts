@@ -1,7 +1,6 @@
 // Plays the song with a click on every beat. Song and clicks are started on the
 // sound card's own clock, so they cannot drift apart.
-import { timing_beat_at, timing_beat_from } from "../../core/timing/index.ts";
-import { BAR_BEATS } from "../../shared/index.ts";
+import { timing_clicks } from "../../core/timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 import { player_drum } from "./player_drum.ts";
 import type { t_drum_hit } from "./player_drum.ts";
@@ -25,15 +24,19 @@ type t_held =
 	tick: number;
 	sound: AudioBuffer | null;
 	source: AudioBufferSourceNode | null;
-	/* the context's time at which sample 0 sounds (or would have) */
+	/* the context's time at which sample 0 sounds (or would have), at the
+	 * speed it plays with */
 	zero_s: number;
+	speed: number;
 	/* where the song waits when it is not playing */
 	rest: number;
 	/* clicks before this sample have been handed over */
 	clicked: number;
 	timer: ReturnType<typeof setInterval> | undefined;
-	/* the chart's, by when they are */
+	/* the chart's, in order, and the next of them to hand over */
 	hits: readonly t_drum_hit[];
+	next_hit: number;
+	has_drum: boolean;
 };
 
 export type t_player =
@@ -46,6 +49,10 @@ export type t_player =
 	readonly set_volume: (share: number) => void;
 	/* the same for the clicks alone, before the volume */
 	readonly set_tick: (share: number) => void;
+	/* 1 is as recorded; the pitch goes with it */
+	readonly set_speed: (times: number) => void;
+	/* the drum on the chart's hits, or silence */
+	readonly set_drum: (is_on: boolean) => void;
 	/* the drum plays these along with the song */
 	readonly set_hits: (hits: readonly t_drum_hit[]) => void;
 	/* one hit now, for a note just written */
@@ -76,7 +83,7 @@ function heard(h: t_held): number
 	if (!h.source || !h.context || !h.sound)
 		return h.rest;
 	const now_s = h.context.currentTime - (h.context.outputLatency || 0);
-	const at = (now_s - h.zero_s) * h.sound.sampleRate;
+	const at = (now_s - h.zero_s) * h.sound.sampleRate * h.speed;
 
 	return Math.min(h.sound.length, Math.max(h.rest, at));
 }
@@ -87,22 +94,22 @@ function pump(h: t_held, timing: t_timing): void
 	/* 1. up to where, in samples */
 	if (!h.context || !h.master || !h.sound)
 		return;
-	const rate = h.sound.sampleRate;
+	const rate = h.sound.sampleRate * h.speed;
 	const until = (h.context.currentTime + AHEAD_S - h.zero_s) * rate;
 
 	/* 2. every beat from the last one handed over */
-	for (let n = timing_beat_from(timing, rate, h.clicked); ; n++)
-	{
-		const at = timing_beat_at(timing, rate, n);
+	const to = Math.min(until, h.sound.length);
 
-		if (at >= Math.min(until, h.sound.length))
-			break;
-		click(h.master.tick, h.zero_s + at / rate, n % BAR_BEATS === 0);
-	}
+	for (const { at, is_bar } of timing_clicks(
+		timing, h.sound.sampleRate, h.clicked, to))
+		click(h.master.tick, h.zero_s + at / rate, is_bar);
 	/* 3. the chart's hits in the same stretch */
-	for (const hit of h.hits)
+	for (; h.next_hit < h.hits.length && h.hits[h.next_hit].at < to;
+		h.next_hit++)
 	{
-		if (hit.at >= h.clicked && hit.at < Math.min(until, h.sound.length))
+		const hit = h.hits[h.next_hit];
+
+		if (hit.at >= h.clicked && h.has_drum)
 			player_drum(h.master.gain, h.zero_s + hit.at / rate, hit);
 	}
 	h.clicked = Math.max(h.clicked, until);
@@ -164,7 +171,8 @@ export function player_create(
 	const h: t_held = {
 		context: null, master: null, volume: 1, tick: 1,
 		sound: null, source: null, zero_s: 0, rest: 0,
-		clicked: 0, timer: undefined, hits: [],
+		clicked: 0, timer: undefined, hits: [], next_hit: 0, speed: 1,
+		has_drum: true,
 	};
 	const pause = (): void =>
 	{
@@ -186,6 +194,7 @@ export function player_create(
 		const from_s = h.rest / h.sound.sampleRate;
 
 		source.buffer = h.sound;
+		source.playbackRate.value = h.speed;
 		source.connect(out);
 		source.start(start_s, from_s);
 		source.onended = () =>
@@ -196,9 +205,10 @@ export function player_create(
 			changed();
 		};
 		h.source = source;
-		h.zero_s = start_s - from_s;
+		h.zero_s = start_s - from_s / h.speed;
 		/* 3. its clicks */
 		h.clicked = h.rest;
+		h.next_hit = 0;
 		h.timer = setInterval(() => pump(h, timing()), PUMP_MS);
 		pump(h, timing());
 		changed();
@@ -236,7 +246,21 @@ export function player_create(
 		},
 		set_hits: (hits) =>
 		{
-			h.hits = hits;
+			h.hits = [...hits].sort((a, b) => a.at - b.at);
+			h.next_hit = 0;
+		},
+		set_drum: (is_on) =>
+		{
+			h.has_drum = is_on;
+		},
+		set_speed: (times) =>
+		{
+			const was = h.source !== null;
+
+			stop(h);
+			h.speed = times;
+			if (was)
+				play();
 		},
 		tap: (hit) =>
 		{

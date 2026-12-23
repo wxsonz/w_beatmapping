@@ -24,6 +24,22 @@
 	--cur-roll: url("../cursors/roll.svg");
 	--cur-balloon: url("../cursors/balloon.svg");
 	--cur-erase: url("../cursors/erase.svg");
+	--cur-pick: url("../cursors/pick.svg");
+	--cur-circle: url("../cursors/circle.svg");
+	--cur-slider: url("../cursors/slider.svg");
+	--cur-spinner: url("../cursors/spinner.svg");
+	--cur-fruit: url("../cursors/fruit.svg");
+	--cur-stream: url("../cursors/stream.svg");
+	--cur-bananas: url("../cursors/bananas.svg");
+	--cur-tap: url("../cursors/tap.svg");
+	--cur-hold: url("../cursors/hold.svg");
+	--cur-slide: url("../cursors/slide.svg");
+	--cur-touch: url("../cursors/touch.svg");
+	--cur-touch_hold: url("../cursors/touch_hold.svg");
+	--cur-fx: url("../cursors/fx.svg");
+	--cur-fx_hold: url("../cursors/fx_hold.svg");
+	--cur-laser_l: url("../cursors/laser_l.svg");
+	--cur-laser_r: url("../cursors/laser_r.svg");
 	--cur-move_x: url("../cursors/move_x.svg");
 	--cur-roll_y: url("../cursors/roll_y.svg");
 	/* the deck: painted metal, its black faceplate, light and dark keys */
@@ -54,6 +70,17 @@
 	--note-roll: #ffcf3d;
 	--note-balloon: #e05ab0;
 	--note-rim: #fdf6ec;
+	/* the other games': by what they are, not where */
+	--note-white: #e9ecf5;
+	--note-blue: #4aa8ff;
+	--note-gold: #ffc83a;
+	--note-pink: #ff6fae;
+	--note-orange: #ff9440;
+	--note-cyan: #35e0e6;
+	--note-magenta: #f04ad0;
+	--note-green: #6fe07a;
+	/* around what is selected */
+	--note-pick: #ffffff;
 	/* the dot's light, and the fringes either side: together nearly white */
 	--screen-beam: #34ffb4;
 	--screen-beam-out: #f02650;
@@ -150,7 +177,9 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 	display: grid; grid-template: "icon says knob" 24px "tick meter knob" 46px / 42px auto 72px;
 	gap: 0 12px; align-items: center;
 }
-#volume_says { grid-area: says; }
+#volume_says { grid-area: says; display: flex; gap: 6px; align-items: center; }
+#more { margin-left: auto; display: flex; gap: 4px; }
+#more button { height: 23px; padding: 0 8px; font-size: 16px; margin: 0 0 3px; box-shadow: 0 2px var(--key-side); }
 #volume_now { display: inline-block; min-width: 2em; }
 #meter {
 	--lamp: clamp(6px, 0.62vw, 12px);
@@ -251,7 +280,8 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 [data-page=timing] [class*="on-"]:not(.on-timing),
 [data-page=game] [class*="on-"]:not(.on-game),
 [data-page=sections] [class*="on-"]:not(.on-sections),
-[data-page=notes] [class*="on-"]:not(.on-notes) { display: none !important; }
+[data-page=notes] [class*="on-"]:not(.on-notes),
+[data-page=export] [class*="on-"]:not(.on-export) { display: none !important; }
 
 /* the tools: keys side by side of which one stays down, lit. The pointer over
  * the pictures is the same thing as on the key */
@@ -259,10 +289,10 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 .tools button { padding: 0 13px 0 9px; gap: 6px; border-radius: 0; }
 .tools button:first-child { border-radius: 3px 0 0 3px; }
 .tools button:last-child { border-radius: 0 3px 3px 0; }
-.tools i, #big i {
+.tools i {
 	width: 30px; height: 30px; background: var(--icon) center / contain no-repeat;
 }
-.tools [aria-pressed=true], #big[aria-pressed=true],
+.tools [aria-pressed=true], #panel_key[aria-pressed=true],
 #arrange [aria-pressed=true] {
 	background: var(--readout); --key-side: #8f5c1c;
 	transform: translateY(3px);
@@ -271,26 +301,65 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 [value=listen] { --icon: var(--cur-listen); }
 [value=cut] { --icon: var(--cur-cut); }
 [value=join] { --icon: var(--cur-join); }
+[value=pick] { --icon: var(--cur-pick); }
 [value=don] { --icon: var(--cur-don); }
 [value=ka] { --icon: var(--cur-ka); }
 [value=roll] { --icon: var(--cur-roll); }
 [value=balloon] { --icon: var(--cur-balloon); }
 [value=erase] { --icon: var(--cur-erase); }
-#big i {
-	border-radius: 50%; border: 3px solid var(--note-rim);
-	background: linear-gradient(90deg, var(--note-don) 50%, var(--note-ka) 50%);
-	box-shadow: 0 0 0 2px var(--ink);
+[value=circle] { --icon: var(--cur-circle); }
+[value=slider] { --icon: var(--cur-slider); }
+[value=spinner] { --icon: var(--cur-spinner); }
+[value=fruit] { --icon: var(--cur-fruit); }
+[value=stream] { --icon: var(--cur-stream); }
+[value=bananas] { --icon: var(--cur-bananas); }
+[value=tap] { --icon: var(--cur-tap); }
+[value=hold] { --icon: var(--cur-hold); }
+[value=slide] { --icon: var(--cur-slide); }
+[value=touch] { --icon: var(--cur-touch); }
+[value=touch_hold] { --icon: var(--cur-touch_hold); }
+[value=fx] { --icon: var(--cur-fx); }
+[value=fx_hold] { --icon: var(--cur-fx_hold); }
+[value=laser_l] { --icon: var(--cur-laser_l); }
+[value=laser_r] { --icon: var(--cur-laser_r); }
+[value=bt] { --icon: var(--cur-tap); }
+[value=bt_hold] { --icon: var(--cur-hold); }
+/* the switches have words only */
+#marks i { display: none; }
+#marks button { padding: 0 12px; }
+#marks:empty { display: none; }
+.two svg {
+	width: 22px; height: 22px; fill: none; stroke: currentColor;
+	stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
 }
 #bar #snap, #bar #hits { width: 66px; }
 
 [data-cursor=listen] { cursor: var(--cur-listen) 4 3, pointer; }
 [data-cursor=cut] { cursor: var(--cur-cut) 16 4, crosshair; }
 [data-cursor=join] { cursor: var(--cur-join) 5 26, crosshair; }
+[data-cursor=pick] { cursor: var(--cur-pick) 4 3, crosshair; }
 [data-cursor=don] { cursor: var(--cur-don) 8 8, crosshair; }
 [data-cursor=ka] { cursor: var(--cur-ka) 8 8, crosshair; }
 [data-cursor=roll] { cursor: var(--cur-roll) 8 8, crosshair; }
 [data-cursor=balloon] { cursor: var(--cur-balloon) 13 11, crosshair; }
 [data-cursor=erase] { cursor: var(--cur-erase) 8 24, crosshair; }
+[data-cursor=circle] { cursor: var(--cur-circle) 16 16, crosshair; }
+[data-cursor=slider] { cursor: var(--cur-slider) 16 16, crosshair; }
+[data-cursor=spinner] { cursor: var(--cur-spinner) 16 16, crosshair; }
+[data-cursor=fruit] { cursor: var(--cur-fruit) 16 16, crosshair; }
+[data-cursor=stream] { cursor: var(--cur-stream) 16 16, crosshair; }
+[data-cursor=bananas] { cursor: var(--cur-bananas) 16 16, crosshair; }
+[data-cursor=tap] { cursor: var(--cur-tap) 16 16, crosshair; }
+[data-cursor=hold] { cursor: var(--cur-hold) 16 16, crosshair; }
+[data-cursor=slide] { cursor: var(--cur-slide) 16 16, crosshair; }
+[data-cursor=touch] { cursor: var(--cur-touch) 16 16, crosshair; }
+[data-cursor=touch_hold] { cursor: var(--cur-touch_hold) 16 16, crosshair; }
+[data-cursor=fx] { cursor: var(--cur-fx) 16 16, crosshair; }
+[data-cursor=fx_hold] { cursor: var(--cur-fx_hold) 16 16, crosshair; }
+[data-cursor=laser_l] { cursor: var(--cur-laser_l) 16 16, crosshair; }
+[data-cursor=laser_r] { cursor: var(--cur-laser_r) 16 16, crosshair; }
+[data-cursor=bt] { cursor: var(--cur-tap) 16 16, crosshair; }
+[data-cursor=bt_hold] { cursor: var(--cur-hold) 16 16, crosshair; }
 [data-cursor=move_x] { cursor: var(--cur-move_x) 16 16, ew-resize; }
 
 /* a tooltip: a strip of embossed label tape */
@@ -332,18 +401,148 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 body.has-song #empty { display: none; }
 
 body:is([data-page=sections], [data-page=notes]) #screen { min-height: 460px; }
-/* the notes: the lane, a bar of the faceplate, the board, the strip */
-body[data-page=notes] { --lane: max(92px, calc((100vw - 48px) * 0.078)); }
-#lane {
-	position: absolute; inset: 0 0 auto; width: 100%; height: var(--lane);
-	touch-action: none;
+/* the notes: the stage, a bar of the faceplate, the board, the strip; the
+ * details at the right. What flies down a lane is on top, what falls or
+ * appears on a field at the left */
+body { --lane: max(92px, calc((100vw - 48px) * 0.078)); --panel: 262px; }
+body.no-panel { --panel: 0px; }
+#stage {
+	position: absolute; inset: 0 var(--panel) auto 0; height: var(--lane);
+	width: calc(100% - var(--panel)); touch-action: none;
 }
-body[data-page=notes] #desk { inset: var(--lane) 0 94px; }
+[data-stage=field] #stage {
+	width: 44%; height: auto; bottom: 94px;
+	height: calc(100% - 94px);
+}
+body[data-page=notes] #desk { inset: var(--lane) var(--panel) 94px 0; }
+body[data-page=notes][data-stage=field] #desk {
+	inset: 0 var(--panel) 94px 44%; border-left: 8px solid var(--plate);
+}
 body[data-page=notes] #track { inset: auto 0 0; height: 86px; }
+#panel {
+	position: absolute; inset: 0 0 94px auto; width: var(--panel);
+	overflow: auto; background: var(--plate); color: var(--print);
+	scrollbar-color: #565c62 var(--plate); scrollbar-width: thin;
+}
+.no-panel #panel { display: none; }
+
+/* forms on the faceplate: the details, and the song on the export page */
+fieldset { min-width: 0; }
+:is(#panel, #meta) fieldset {
+	display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+	margin: 0; padding: 12px 14px 16px; border: 0;
+	border-bottom: 3px solid #0008;
+}
+:is(#panel, #meta) legend {
+	float: left; grid-column: 1 / -1; padding: 0; color: var(--readout);
+	font: 400 14px/1.35 var(--big); overflow-wrap: anywhere;
+}
+:is(#panel, #meta) label { display: grid; gap: 3px; align-content: end; }
+:is(#panel, #meta) label.text { grid-column: 1 / -1; }
+:is(#panel, #meta) label.check { grid-column: 1 / -1; display: flex; }
+:is(#panel, #meta) :is(input:not([type=checkbox]), select), #charts, #speed {
+	width: 100%; min-width: 0; height: 34px; padding: 0 8px; border: 0;
+	border-radius: 3px; background: #08090b; color: var(--readout);
+	font: 500 18px/1 var(--small); box-shadow: 0 1px #ffffff2e;
+}
+:is(#panel, #meta) button { height: 32px; padding: 0 10px; font-size: 17px; }
+:is(#panel, #meta) fieldset[data-id=changes] { grid-template-columns: 1fr auto; }
+:is(#panel, #meta) [data-id^=go_] {
+	height: auto; min-height: 32px; padding: 6px 0; margin: 0;
+	background: none; box-shadow: none; color: inherit; white-space: normal;
+	text-align: left; line-height: 1.15;
+}
+input[type=checkbox] {
+	flex: none; appearance: none; width: 22px; height: 22px; margin: 0 8px 0 0;
+	border-radius: 3px; background: #08090b; box-shadow: 0 1px #ffffff2e;
+	cursor: var(--cur-press) 4 3, pointer; display: grid; place-items: center;
+}
+input[type=checkbox]:checked { background: var(--readout); }
+input[type=checkbox]:checked::before {
+	content: ""; width: 14px; height: 14px; background: var(--ink);
+	clip-path: polygon(12% 48%, 0 62%, 38% 100%, 100% 22%, 86% 10%, 36% 72%);
+}
+input[type=checkbox]:indeterminate::before {
+	content: ""; width: 12px; height: 4px; background: var(--readout);
+}
+
+/* the box drawn around notes */
+#band {
+	position: fixed; z-index: 5; pointer-events: none;
+	background: #ffffff1c; box-shadow: inset 0 0 0 2px var(--note-pick);
+}
+
+/* the export: the song's details at the left, the files at the right */
+#export {
+	position: absolute; inset: 0; display: grid; overflow: auto;
+	grid-template-columns: minmax(250px, 330px) 1fr; align-items: start;
+	background: var(--screen); color: var(--print);
+}
+#meta { background: var(--plate); min-height: 100%; }
+#out {
+	display: grid; gap: 26px 40px; padding: 26px 34px;
+	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+#out section { border-top: 6px solid var(--readout); padding-top: 12px; }
+#out h3 { margin: 0; font: 400 20px/1.2 var(--big); color: var(--screen-bar); }
+#out p { margin: 6px 0 12px; }
+#out label { display: flex; padding: 3px 0; }
+#out small { display: block; margin: 8px 0; color: var(--readout); font-size: 16px; }
+#out .row { margin-top: 12px; flex-wrap: wrap; }
+#out .go { background: var(--go); --key-side: var(--go-side); }
+.row { display: flex; align-items: center; gap: 8px; }
+
+/* what was worked on before, on the start page */
+#recents {
+	position: absolute; inset: 18px 22px auto; color: var(--print);
+	pointer-events: none;
+}
+#recents h2 { margin: 0 0 8px; font: 400 14px/1 var(--big); color: var(--readout); }
+#recents ul {
+	display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 0;
+	max-height: 176px; overflow: auto; list-style: none;
+}
+#recents li { display: flex; pointer-events: auto; }
+#recents li button { height: 52px; margin: 0 0 6px; font-size: 17px; }
+#recents li button:first-child {
+	flex-direction: column; align-items: flex-start; justify-content: center;
+	gap: 5px; max-width: 330px; border-radius: 3px 0 0 3px;
+}
+#recents li :is(b, span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+#recents li b { font-size: 18px; }
+#recents li button:last-child {
+	border-radius: 0 3px 3px 0; padding: 0 10px; margin-left: 2px;
+	color: #44494e;
+}
+#recents [data-sure] { background: var(--go); color: var(--ink) !important; }
+body.has-song #recents { display: none; }
+
+/* windows over the page */
+dialog {
+	max-width: min(960px, 94vw); max-height: 86vh; padding: 20px 26px 22px;
+	border: 0; border-top: 6px solid var(--readout); border-radius: 4px;
+	background: var(--plate); color: var(--print); overflow: auto;
+	box-shadow: 0 0 0 2px #000, 0 18px 50px #000b;
+}
+dialog::backdrop { background: #04030cb0; }
+dialog h2 { margin: 0 0 14px; font: 400 20px/1.2 var(--big); }
+dialog > label { display: flex; padding: 9px 0; max-width: 46ch; }
+dialog small { display: block; opacity: 0.8; font-size: 16px; }
+dialog > button { margin-top: 14px; }
+#key_list { columns: 2 400px; column-gap: 34px; margin: 0; }
+#key_list div { display: flex; gap: 14px; padding: 4px 0; break-inside: avoid; }
+#key_list dt { display: flex; flex-wrap: wrap; gap: 5px; flex: 0 0 150px; justify-content: flex-end; align-content: start; }
+#key_list dd { margin: 0; }
+kbd {
+	padding: 2px 8px 3px; border-radius: 3px; background: var(--key);
+	color: var(--ink); font: 500 16px/1.2 var(--small);
+	box-shadow: 0 2px var(--key-side);
+}
+
 /* a new page comes in from the side its key is on */
-:is(#desk, #games, #lane) { animation: 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
-[data-way=on] :is(#desk, #games, #lane) { animation-name: from_right; }
-[data-way=back] :is(#desk, #games, #lane) { animation-name: from_left; }
+:is(#desk, #games, #stage, #export) { animation: 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
+[data-way=on] :is(#desk, #games, #stage, #export) { animation-name: from_right; }
+[data-way=back] :is(#desk, #games, #stage, #export) { animation-name: from_left; }
 @keyframes from_right { from { transform: translateX(90px); opacity: 0; } }
 @keyframes from_left { from { transform: translateX(-90px); opacity: 0; } }
 /* the sections: the strip, a bar of the faceplate, the board */
@@ -359,7 +558,15 @@ body[data-page=sections] #track { height: 148px; }
 }
 #bezel output { font: 400 17px/1 var(--big); margin-right: 3px; }
 #arrange { display: flex; gap: 6px; }
-#arrange button { height: 32px; padding: 0 10px; }
+#arrange button, #bezel .row button { height: 32px; padding: 0 10px; font-size: 17px; }
+#charts_bar { height: 46px; }
+#charts_bar button { height: 38px; }
+#charts_bar #charts { height: 42px; max-width: 300px; }
+[data-page=notes] .tools button { padding: 0 11px 0 7px; }
+[data-page=notes] #marks button { padding: 0 10px; }
+.break { flex-basis: 100%; height: 0; margin-top: -10px; }
+/* the grid beside its word: the tools stay on one row */
+#snap_field, #hits_field { display: flex; align-items: center; gap: 8px; }
 #arrange svg { width: 22px; height: 22px; fill: currentColor; }
 #board_room { position: relative; flex: 1; min-height: 0; }
 #board {
@@ -419,6 +626,9 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 	box-shadow: none; transform: none; filter: none; color: inherit;
 	flex-direction: column; gap: 26px; font: 400 16px/1 var(--big);
 }
+/* two rows of four, or as many as fit */
+.eight { max-width: calc(4 * clamp(120px, 15vw, 230px)); gap: 0; }
+#screen .eight button { flex: 0 0 25%; padding: 16px 0 12px; gap: 20px; }
 .lights svg {
 	width: clamp(84px, 9vw, 138px); overflow: visible;
 	fill: none; stroke: #fff; stroke-width: 8;
@@ -445,7 +655,7 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 /* under it: the way back and on at either end, between them the scroll fader,
  * what the machine says and the lamps of the steps */
 #foot {
-	display: grid; grid-template: "back play scroll next" "back play says next" "back play lamps next" / auto auto 1fr auto;
+	display: grid; grid-template: "back plays scroll next" "back plays says next" "back plays lamps next" / auto auto 1fr auto;
 	gap: 0 16px; padding: 6px 10px 10px; border-radius: 0 0 5px 5px;
 	background: var(--plate); color: var(--print);
 }
@@ -464,7 +674,9 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 	stroke-width: 4.5; transition: transform 0.15s;
 }
 #back { grid-area: back; text-align: right; }
-#play { grid-area: play; align-self: center; height: 54px; margin: 2px 0 6px; }
+#plays { grid-area: plays; align-self: center; display: flex; gap: 8px; align-items: center; }
+#play { height: 54px; margin: 2px 0 6px; }
+#speed { width: 78px; height: 46px; }
 #next { grid-area: next; background: var(--readout); color: var(--ink);
 	--key-side: #8f5c1c; box-shadow: inset 0 1px #fff8,
 		0 4px var(--key-side), 0 5px 0 1px #0005; }
@@ -504,7 +716,7 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 	background: linear-gradient(90deg, var(--key) 20px, var(--go) 20px 24px,
 		var(--key) 24px);
 }
-body:not(.has-song) :is(.turn, #lamps, #play) { display: none; }
+body:not(.has-song) :is(.turn, #lamps, #plays) { display: none; }
 /* the song is chosen: its tape alone is enough to open another */
 body:not([data-page=timing]) .key[for=file] { display: none; }
 body:not([data-page=timing]) #name { width: 150px; }
@@ -533,10 +745,38 @@ body:not([data-page=timing]) #scroll { display: none; }
 	[data-page=notes] .tools button { font-size: 0; gap: 0; padding: 0 7px; }
 	.turn { min-width: 140px; padding: 0 12px; }
 }
+@media (max-width: 1100px) {
+	body[data-page=notes] { --panel: 220px; }
+	body[data-page=notes].no-panel { --panel: 0px; }
+	#says > .on-notes, #says > .on-sections { display: none; }
+}
 @media (max-width: 760px) {
 	#deck { flex-direction: column-reverse; }
+	#screen .eight button { flex-basis: 33%; }
 }
 @media (prefers-reduced-motion: reduce) {
-	#desk, #games, #lane { animation: none !important; }
+	#desk, #games, #stage, #export { animation: none !important; }
 	.lights svg { animation: none !important; }
+}
+/* the options: ui/look/ */
+[data-calm] *, [data-calm] *::before, [data-calm] *::after {
+	animation: none !important; transition: none !important;
+}
+:root[data-bold] {
+	--screen: #000; --screen-grid: #4a43a8; --screen-beat: #9b90ff;
+	--screen-bar: #fff; --screen-wave: #1f807b; --screen-wave-core: #5fe0d0;
+	--print: #fff; --readout: #ffcf7a; --key: #fff; --plate: #0b0c0e;
+}
+/* after Okabe and Ito: told apart with any kind of colour blindness */
+:root[data-safe] {
+	--note-don: #f07800; --note-ka: #56b4e9; --note-roll: #f0e442;
+	--note-balloon: #ffffff; --note-blue: #56b4e9; --note-gold: #f0e442;
+	--note-pink: #f07800; --note-orange: #f07800; --note-cyan: #56b4e9;
+	--note-magenta: #f07800; --note-green: #ffffff;
+	--led-green: #56b4e9; --led-yellow: #f0e442; --led-red: #f07800;
+}
+/* the browser forced its own colours: pressed keys still look pressed */
+@media (forced-colors: active) {
+	[aria-pressed=true], [aria-current] { outline: 3px solid Highlight; }
+	.tools i, #track, #stage, #board { forced-color-adjust: none; }
 }

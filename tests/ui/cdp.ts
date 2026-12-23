@@ -234,9 +234,12 @@ function cdp_error_text(msg: t_msg): string
 export async function cdp_open(
 	b: t_browser, url: string, before_load = ""): Promise<t_page>
 {
-	/* 1. a blank tab, attached as its own session */
+	/* 1. a blank tab in a profile of its own, so that no page finds what
+	   another one saved; attached as its own session */
+	const own = await cdp_call(b, "Target.createBrowserContext",
+		{}) as { browserContextId: string };
 	const target = await cdp_call(b, "Target.createTarget",
-		{ url: "about:blank" }) as { targetId: string };
+		{ url: "about:blank", ...own }) as { targetId: string };
 	const attached = await cdp_call(b, "Target.attachToTarget",
 		{ targetId: target.targetId, flatten: true }) as { sessionId: string };
 	const page: t_page = {

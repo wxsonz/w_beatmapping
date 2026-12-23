@@ -4,8 +4,11 @@
 import type { t_peaks } from "../../core/peaks/index.ts";
 import { sections_bar_at, sections_bars } from "../../core/sections/index.ts";
 import type { t_mark } from "../../core/sections/index.ts";
-import { timing_beat_len } from "../../core/timing/index.ts";
-import { BAR_BEATS, BEAT_TICKS } from "../../shared/index.ts";
+import { games_row_at, games_rows } from "../../core/games/index.ts";
+import
+{
+	timing_bar_at, timing_bar_of, timing_bar_tick,
+} from "../../core/timing/index.ts";
 import type
 {
 	t_hand, t_song, t_spot, t_timing,
@@ -13,12 +16,18 @@ import type
 import type { t_look } from "../track/index.ts";
 import
 {
-	board_glow_create, board_note_r, board_outline, board_tile_draw,
+	board_glow_create, board_outline, board_tile_draw,
 } from "./board_draw.ts";
 import type
 {
-	t_glow, t_part, t_seen, t_song_bars, t_written,
+	t_glow, t_seen, t_song_bars,
 } from "./board_draw.ts";
+import
+{
+	BOARD_EMPTY, board_note_at, board_notes_in, board_note_r, board_share_at,
+	board_written,
+} from "./board_notes.ts";
+import type { t_part, t_written } from "./board_notes.ts";
 import
 {
 	ZOOM_NONE, board_is_box, board_layout, board_line_at, board_line_of,
@@ -100,7 +109,7 @@ export type t_board =
 	/* all of them fall again */
 	readonly fall: () => void;
 	readonly arrange: (kind: t_arrangement) => void;
-	readonly set_written: (written: t_written) => void;
+	readonly set_written: (written: Omit<t_written, "longest">) => void;
 	/* the cut or join a click would make */
 	readonly set_mark: (mark: t_mark | null) => void;
 	readonly set_hand: (hand: t_hand) => void;
@@ -129,8 +138,8 @@ function on_screen(h: t_held, at: t_moment): t_moment
 function bars_of(h: t_held): t_song_bars | null
 {
 	return h.song && h.peaks && {
-		peaks: h.peaks, from: h.timing.offset,
-		bar_len: BAR_BEATS * timing_beat_len(h.timing, h.song.rate),
+		peaks: h.peaks,
+		at: (bar) => timing_bar_at(h.timing, h.song!.rate, bar),
 	};
 }
 
@@ -220,6 +229,14 @@ function draw_head(
 	g.fillRect(Math.round(at.x) - 1, at.y, 2, at.h);
 }
 
+/* lanes on each line */
+function rows_of(h: t_held): number
+{
+	const { chart } = h.written;
+
+	return chart ? games_rows(chart.game, chart.keys) : 1;
+}
+
 /* where in the song a point of the window is, null beside the bars */
 function spot_at(h: t_held, x: number, y: number): t_spot | null
 {
@@ -232,15 +249,24 @@ function spot_at(h: t_held, x: number, y: number): t_spot | null
 	const share = (at: number): number => Math.min(1, Math.max(0, at));
 	const part = share((x + h.left - tile.x - line.x) / line.w);
 	const down = share((y + h.top - tile.y - line.y) / line.h);
-	const bar_ticks = BAR_BEATS * BEAT_TICKS;
-
+	const bar = line.bar + line.bars * part, { chart } = h.written;
+	const tick = timing_bar_tick(h.timing, bar);
+	const long = timing_bar_tick(h.timing, Math.floor(bar) + 1)
+		- timing_bar_tick(h.timing, Math.floor(bar));
 	/* 2. a box is cut between its lines, so there the height counts */
-	return {
-		tick: (line.bar + line.bars * part) * bar_ticks,
-		reach: Math.max(REACH_PX, board_note_r(line))
-			* (line.bars * bar_ticks) / line.w,
+	const base = {
+		tick, reach: Math.max(REACH_PX, board_note_r(line, h.written))
+			* (line.bars * long) / line.w,
 		bar: line.bar + (board_is_box(line) ? down : line.bars * part),
 	};
+
+	if (!chart || (rows_of(h) === 1 && chart.game !== "catch"))
+		return base;
+	/* 3. with lanes, the height says which */
+	const row = board_share_at(line, share(down));
+
+	return { ...base, row, ...games_row_at(chart.game, chart.keys, row),
+		hit: board_note_at(h.written, base, row) };
 }
 
 /* where on the board a bar is, `bar` may be a part of one */
@@ -277,7 +303,7 @@ export function board_create(
 	const h: t_held = {
 		song: null, peaks: null, timing: { offset: 0, bpm: 120 }, cuts: null,
 		kind: "rows", layout: null, zoom: ZOOM_NONE, waves: new Map(),
-		written: { notes: [], ghost: null, snap: 0 }, mark: null,
+		written: BOARD_EMPTY, mark: null,
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
 		head: 0, plays: -1, is_held: false, frame: 0,
 	};
@@ -306,6 +332,7 @@ export function board_create(
 		h.waves.clear();
 		if (song && cuts && room.w > 0 && room.h > 0)
 			h.layout = board_layout(h.kind, { cuts, room, zoom,
+				rows: rows_of(h),
 				bars: sections_bars(timing, song.rate, song.mono.length) });
 		scroll_to(canvas, h, h.left, h.top);
 		redraw();
@@ -339,11 +366,12 @@ export function board_create(
 
 		if (!s || !h.layout || !line)
 			return;
-		const most = s.bar_len / ZOOM_IN_SAMPLES * h.zoom.x
+		const tick = spot_at(h, x, y)?.tick;
+		const at = tick === undefined
+			? null : timing_bar_of(h.timing, tick) - 1e-9;
+		const bar = Math.max(0, Math.floor(at ?? 0));
+		const most = (s.at(bar + 1) - s.at(bar)) / ZOOM_IN_SAMPLES * h.zoom.x
 			/ (line.w / line.bars);
-		const bar = spot_at(h, x, y)?.tick;
-		const at = bar === undefined
-			? null : bar / BEAT_TICKS / BAR_BEATS - 1e-9;
 
 		h.zoom = board_zoom(
 			Math.max(ZOOM_OUT, Math.min(most, h.zoom.x * times)));
@@ -368,6 +396,8 @@ export function board_create(
 	board_pointer(canvas, {
 		hand: () => h.hand,
 		spot: (x, y) => spot_at(h, x, y),
+		inside: (a, b) => h.layout && h.hand.cursor === "pick"
+			? board_notes_in(h.layout, h.written, a, b) : [],
 		scroll: () => ({ left: h.left, top: h.top }),
 		scroll_to: move_to,
 		wheel: (px, is_sideways) => is_sideways || h.kind === "line"
@@ -411,8 +441,14 @@ export function board_create(
 		}),
 		set_written: (written) =>
 		{
-			h.written = written;
-			if (h.layout)
+			const rows = rows_of(h);
+
+			h.written = { ...written,
+				...board_written(written.chart, h.written) };
+			/* other lanes want other heights */
+			if (h.layout && rows !== rows_of(h))
+				lay_out();
+			else if (h.layout)
 				redraw();
 		},
 		set_mark: (mark) =>

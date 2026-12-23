@@ -21,4 +21,6 @@ Show a song's sections laid out, to arrange, to cut, to write notes on and to li
 - **B8** It fills whatever size its canvas has.
 - **B9** When Ctrl is held with the wheel, then it zooms in to one sample a px, and what is under the pointer stays there. Heights follow only a little. Arranging it goes back to no zoom.
 - **B10** When a mark is set, then the cut it stands for is a dashed line (across a box, down a row), a join a frame around the two sections.
+- **B12** When a game has lanes, then each line has a row for each, and is higher.
+- **B13** When a box is drawn with "pick", then `drag` gets the notes that are seen in it, over as many lines as it touches.
 - **B11** When something is written, then the notes are on their beats, a roll goes on on the next line, and the grid's lines come in with the room between them.

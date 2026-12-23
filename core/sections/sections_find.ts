@@ -2,8 +2,7 @@
 // where the bars after differ most from the bars before, into lengths people
 // use. The numbers were fitted on charted songs: decisions/009.
 import { fft_run, fft_tables } from "../fft/index.ts";
-import { timing_beat_len } from "../timing/index.ts";
-import { BAR_BEATS } from "../../shared/index.ts";
+import { timing_bar_at, timing_bar_of_sample } from "../timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 
 /* a window of about this long, every half of it */
@@ -50,14 +49,13 @@ function length_cost(bars: number): number
 /* the bars up to the last that is not a fade or silence */
 function heard_bars(s: t_sections_ask, bars: number): number
 {
-	const len = BAR_BEATS * timing_beat_len(s.timing, s.rate);
 	const loud = Array.from({ length: bars }, (_, bar) =>
 	{
-		const from = Math.round(s.timing.offset + bar * len);
-		const part = s.mono.subarray(
-			Math.max(0, from), Math.max(0, Math.round(from + len)));
+		const from = Math.round(timing_bar_at(s.timing, s.rate, bar));
+		const to = Math.round(timing_bar_at(s.timing, s.rate, bar + 1));
+		const part = s.mono.subarray(Math.max(0, from), Math.max(0, to));
 
-		return Math.sqrt(part.reduce((a, v) => a + v * v, 0) / len);
+		return Math.sqrt(part.reduce((a, v) => a + v * v, 0) / (to - from));
 	});
 	const usual = [...loud].sort((a, b) => a - b)[bars >> 1];
 
@@ -80,12 +78,12 @@ function measure(
 		Array.from({ length: bars }, () => new Array<number>(BANDS).fill(0));
 	const sound = empty(), hits = empty();
 	const frames = new Array<number>(bars).fill(0);
-	const bar_len = BAR_BEATS * timing_beat_len(s.timing, s.rate);
 	let before = new Array<number>(BANDS).fill(0);
 
 	for (let at = 0; at + size <= s.mono.length; at += hop)
 	{
-		const bar = Math.floor((at + hop - s.timing.offset) / bar_len);
+		const bar = Math.floor(
+			timing_bar_of_sample(s.timing, s.rate, at + hop));
 
 		if (bar < 0 || bar >= bars)
 			continue;

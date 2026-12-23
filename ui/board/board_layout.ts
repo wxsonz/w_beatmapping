@@ -37,6 +37,11 @@ const GAP = 8;
 export const ROW_HEAD = 72;
 const ROW_LOW = 50;
 const ROW_HIGH = 84;
+/* and with many lanes: px for each of them, and for the numbers */
+const LANE_LOW = 9;
+const LANE_HIGH = 15;
+const LANE_BOX = 6;
+const NUMBERS = 22;
 const ROW_BARS = 8;
 /* the long line: px a bar, its head on top, its height at most */
 const LINE_BAR = 76;
@@ -54,13 +59,19 @@ export function board_zoom(times: number): t_zoom
 	return { x: times, y: Math.max(HIGH[0], Math.min(HIGH[1], times)) };
 }
 
+/* what every arrangement is made for */
+type t_ask = Omit<t_board_of, "cuts" | "bars">;
+
 function as_line(
-	parts: readonly t_part[], room: t_room, zoom: t_zoom): t_layout
+	parts: readonly t_part[], { room, zoom, rows }: t_ask): t_layout
 {
 	const bar = LINE_BAR * zoom.x;
+	/* 1. as high as its lanes need, in the middle */
 	const h = Math.max(TOP_HEAD + 40,
-		Math.min(LINE_HIGH * zoom.y, room.h - 2 * PAD));
+		Math.min(zoom.y * Math.max(LINE_HIGH,
+			TOP_HEAD + NUMBERS + rows * LANE_HIGH * 1.3), room.h - 2 * PAD));
 	const y = Math.max(PAD, (room.h - h) / 2);
+	/* 2. one after the other */
 	const tiles = parts.map((p, i) => ({
 		...p, x: PAD + p.bar * bar + i * GAP, y, w: p.bars * bar, h,
 		lines: [{ ...p, x: 0, y: TOP_HEAD, w: p.bars * bar,
@@ -72,14 +83,16 @@ function as_line(
 }
 
 function as_rows(
-	parts: readonly t_part[], room: t_room, zoom: t_zoom): t_layout
+	parts: readonly t_part[], { room, zoom, rows }: t_ask): t_layout
 {
 	/* 1. a bar as wide as the longest section allows, for all of them */
 	const longest = Math.max(ROW_BARS, ...parts.map((p) => p.bars));
 	const bar = zoom.x
 		* Math.max(1, (room.w - 2 * PAD - ROW_HEAD) / longest);
 	const fit = (room.h - 2 * PAD + GAP) / parts.length - GAP;
-	const h = zoom.y * Math.max(ROW_LOW, Math.min(ROW_HIGH, fit));
+	const low = Math.max(ROW_LOW, NUMBERS + rows * LANE_LOW);
+	const high = Math.max(ROW_HIGH, NUMBERS + rows * LANE_HIGH);
+	const h = zoom.y * Math.max(low, Math.min(high, fit));
 	const tiles = parts.map((p, i) => ({
 		...p, x: PAD, y: PAD + i * (h + GAP), w: ROW_HEAD + p.bars * bar, h,
 		lines: [{ ...p, x: ROW_HEAD, y: 0, w: p.bars * bar, h }],
@@ -92,14 +105,14 @@ function as_rows(
 }
 
 function as_boxes(
-	parts: readonly t_part[], room: t_room, zoom: t_zoom): t_layout
+	parts: readonly t_part[], { room, zoom, rows }: t_ask): t_layout
 {
 	/* 1. as many side by side as fit, and each row as high as its highest */
 	const wide = room.w - 2 * PAD + GAP;
 	const across = Math.max(1, Math.floor(wide / (BOX_WIDE + GAP)));
 	const w = BOX_NUMBER + zoom.x
 		* Math.max(20, wide / across - GAP - BOX_NUMBER);
-	const line = BOX_LINE * zoom.y;
+	const line = zoom.y * Math.max(BOX_LINE, rows * LANE_BOX);
 	const tiles: t_tile[] = [];
 	let y = PAD;
 
@@ -135,12 +148,14 @@ export type t_board_of =
 	readonly bars: number;
 	readonly room: t_room;
 	readonly zoom: t_zoom;
+	/* lanes on every line */
+	readonly rows: number;
 };
 
 export function board_layout(kind: t_arrangement, b: t_board_of): t_layout
 {
 	return ARRANGE[kind](b.cuts.map((bar, i) =>
-		({ bar, bars: (b.cuts[i + 1] ?? b.bars) - bar })), b.room, b.zoom);
+		({ bar, bars: (b.cuts[i + 1] ?? b.bars) - bar })), b);
 }
 
 export type t_place = { readonly tile: number; readonly line: t_line };

@@ -1,7 +1,8 @@
 // The steps to a chart: which page is shown, the two large keys that turn it,
 // and the lamps between them. ui/theme.css shows what belongs to each page.
 
-export const STEPS = ["timing", "game", "sections", "notes"] as const;
+export const STEPS = ["timing", "game", "sections", "notes",
+	"export"] as const;
 export type t_step = typeof STEPS[number];
 
 export type t_steps_parts =

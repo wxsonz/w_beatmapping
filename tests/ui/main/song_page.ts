@@ -54,6 +54,12 @@ export function value(page: t_page, id: string): Promise<number>
 	return cdp_eval(page, `document.getElementById("${id}").valueAsNumber`);
 }
 
+/* the folder the test's files are in */
+export function page_dir(): string
+{
+	return held.dir;
+}
+
 export async function pick_file(page: t_page, name: string): Promise<void>
 {
 	const at = await cdp_call(page.browser, "Runtime.evaluate",
@@ -81,6 +87,24 @@ export async function open_song(): Promise<t_page>
 	await cdp_wait(page, `document.getElementById("status").textContent
 		.startsWith("check it by ear")`, 8000);
 	return page;
+}
+
+/* the same page again, as after F5 */
+export async function load_again(page: t_page): Promise<void>
+{
+	const is_new = `window.is_old === undefined
+		&& document.readyState === "complete"`;
+
+	await cdp_eval(page, `window.is_old = true`);
+	await cdp_call(page.browser, "Page.reload", {}, page.session);
+	/* a question to a page that goes away gets no answer: ask again */
+	for (let i = 0; i < 100; i++)
+	{
+		if (await cdp_eval<boolean>(page, is_new).catch(() => false))
+			return;
+		await new Promise((r) => setTimeout(r, 50));
+	}
+	throw new Error("the page did not load again");
 }
 
 /* the server and the browser of one test file, made and ended with it */

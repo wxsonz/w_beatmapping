@@ -1,18 +1,20 @@
 # CONTRACT: ui/session/
 
 ## Job
-Own the song being worked on with its timing, the game its chart is for its sections and its notes.
+Own the song being worked on and all the work on it: details, timing, sections, charts.
 
 ## Publishes
-- `session_create(changed) -> t_session_owner`: `now()`, `open(song)`, `set_timing({ offset?, bpm? })`, `set_game(game)`, `toggle_cut(bar)`, `grab_cut()`, `move_cut(i, bar)`, `set_cuts(cuts)`, `cut_every(bars)`, `undo_cut()`, `grab_notes()`, `set_notes(notes)`, `undo_notes()`
+- `session_create(changed) -> t_session_owner`: `now()`, `open(song, work?)`, `grab()`, `undo()`, `redo()`, `set_timing(change)`, `set_meta(change)`, `toggle_cut(bar)`, `move_cut(i, bar)`, `set_cuts(cuts)`, `cut_every(bars)`, `add_charts(charts)`, `pick_chart(at)`, `drop_chart()`, `set_chart(change, what?)`, `set_notes(notes, what?)`
+- `session_work(title)`: nothing done yet; `session_chart(id, game)`: an empty chart
 
 ## Uses
-- `core/timing/`: `timing_clean()`; `core/sections/`
+- `core/timing/`, `core/sections/`, `core/games/`
 
 ## Behaviours
-- **B1** When a song is opened, then its timing starts at offset 0 and 120 BPM: nothing stays of the song before but the game.
+- **B1** When a song is opened, then nothing stays of the one before, and nothing can be taken back.
 - **B2** When part of the timing is set, then the other part stays, and `changed` runs once.
 - **B3** When a value is not a number, then the timing stays, and `changed` still runs (the field shows the old value again).
-- **B4** When nobody said how to cut the song, then it is one section and `is_cut` is false. Cut into equal lengths, it is so also after its timing changes; cuts made by hand stay on their bars, and those past the end come back when the timing makes room again.
-- **B5** When a change to the cuts is undone, then the cuts are as before it, back to the song not cut at all. A cut dragged over many bars is one change. Opening a song forgets them.
-- **B6** When notes are set, then `undo_notes()` brings back those before; all sets after one `grab_notes()` are one change, a set that changes nothing is none. Notes stay on their beats when the timing changes. Opening a song forgets them.
+- **B4** When nobody said how to cut the song, then `cutting.is_said` is false. Cut into equal lengths, it is so also after its timing changes; cuts made by hand stay on their bars, and those past the end come back when the timing makes room again.
+- **B5** When something is undone, then all of the work is as before it, whatever it was; redo brings it back until something else changes. `can_undo` and `can_redo` say in words what it would be.
+- **B6** When the same thing is changed again before the next `grab()`, then it is one change. A set that changes no note is none.
+- **B7** When another chart is looked at, then that is nothing to take back.

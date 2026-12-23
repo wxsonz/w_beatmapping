@@ -1,44 +1,32 @@
 # w_oditor
-A chart editor for rhythm games, in the browser: osu! (all modes) and TJA first, IIDX probably next (decisions/005). So far: the timing, the game, the sections, and notes for osu!taiko and TJA. Nothing is saved or exported yet.
+A chart editor for rhythm games, in the browser: osu! (all modes), TJA, jubeat, maimai and SDVX. Nothing is uploaded.
 
 Run: `npm install` once, then `npm start` and open <http://127.0.0.1:8137/>
 Check everything: `npm run check` (needs `chromium` on PATH)
 To share it: `npm run build`, then put `dist/` on any static host.
 
 ## What works
-Step 1, the timing of a song:
-- open an audio file or drop it on the page: its BPM and first beat are found, each with how sure it is
-- drag **BAR 1** or type the offset; type the BPM; or roll the wheel over either (Shift: tenths)
-- the wheel or a drag scrolls, Ctrl+wheel zooms down to single samples
-- a click moves the playhead; Space plays, with a click on every beat
-- the knob at the top right is the volume, the small one under the metronome is the tick alone; the LEDs next to it show how loud it is
+Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?** lists every key of the page.
+1. **Timing**: the BPM and the first beat are found, each with how sure it is; drag BAR 1, type or roll the numbers
+2. **Game**: a song can have charts for several games
+3. **Sections**: **auto sectionize**, 8 bars each, or cut by hand with listen, cut and join
+4. **Notes**: the game's own view, the whole song beside or under it, and the details of what is selected
+   - each game's notes as tools, right button erases, **snap** says how many parts of a beat
+   - **select** (S): click, box, Shift adds; drag, stretch; copy, paste, copy after, flip
+   - the details: exact numbers for notes; tempo, meter, note speed and kiai from the playhead on
+   - by keyboard: left and right walk, Enter writes, digits write into lanes, also while it plays (at 0.25 to 1 times the speed)
+5. **Export**: `.osz`, TJA, memon, simai, K-Shoot MANIA, A Drum Game, or the whole work as `.wod`; as a download, or into a folder that is kept up to date
 
-Step 2, **next**: pick the game: osu!, osu!taiko, osu!catch, osu!mania or TJA
+Work is saved in the browser by itself; the start page lists it. Undo and redo go back over everything, on every page. **options** has less light and motion, more contrast, and colours for colour-blind eyes.
 
-Step 3, the sections: **auto sectionize**, or 8 bars each to skip it
-- they fall onto the board under the strip; its three keys arrange them: one line, rows, boxes
-- three tools, and the pointer looks like the one in hand: **listen** (V) plays from a click, **cut** (C) cuts at the nearest bar, **join** (J) takes the nearest cut away; all of them work on the strip and on the board
-- a drag moves a cut on the strip
-- **bars each** cuts the whole song into another length; **auto sectionize** cuts where the song changes
-- Enter cuts at the playhead, also while the song plays; left and right jump between sections; Ctrl+wheel zooms the board
-
-Step 4, the notes (osu!taiko and TJA): the lane on top is the drum game's, the board under it is the whole song, the strip at the bottom is for moving around
-- **don** (D), **ka** (K): click to write, drag to move; **big** (G); **roll** (R), **balloon** (B): drag to where it ends; **erase** (E), or the right button with any tool
-- **snap** is how many parts of a beat notes can be on; left and right or the wheel on the lane go one part on
-- the drum plays along
-- **undo** or Ctrl+Z takes back what was done on the page
-
-## Next
-- notes for the other games; selecting and copying notes
-- export: osu! `.osz`, and `.tkc` straight into the drum game (decisions/002)
-
-Nothing is saved yet: a reload starts over.
+## Not yet
+IIDX; TJA branches; storyboards and key sounds.
 
 ## Layout
 ```
 shared/     types and limits more than one folder uses; FIELDS.md
-core/       pure: tempo/ peaks/ timing/ sections/ notes/ fft/ audio_header/
-ui/         the page; theme.css is its look, main.ts wires it: song_file/ session/ track/ board/ lane/ note/ pen/ pen_bar/ tool_keys/ steps/ words/ beat_light/ timing_bar/ player/ knob/ strip/ meter/ tip/ song_worker/
+core/       pure: games/ (what each game has) notes/ timing/ sections/ curve/ ways/ files/ (every format) project/ zip/ tempo/ peaks/ fft/ audio_header/
+ui/         the page; theme.css is its look, main.ts wires it. session/ owns the work; stage/ board/ track/ draw it; pen/ writing/ cutting/ change it; files_desk/ shelf/ out/ keep and export it; keys/ is every shortcut
 cursors/    the tools as pictures, on their keys and as the pointer
 fonts/      two OFL fonts, bundled into the look
 tests/      the same tree; ui/main/ runs the built page in Chromium

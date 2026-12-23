@@ -4,7 +4,7 @@ import { peaks_range } from "../../core/peaks/index.ts";
 import type { t_peaks } from "../../core/peaks/index.ts";
 import
 {
-	timing_beat_at, timing_beat_from, timing_beat_len,
+	timing_bar_at, timing_bar_of_sample, timing_beat_len, timing_meter_at,
 } from "../../core/timing/index.ts";
 import { BAR_BEATS } from "../../shared/index.ts";
 import type { t_timing } from "../../shared/index.ts";
@@ -135,21 +135,35 @@ function draw_beats(
 	/* 1. the beats after bar 1, each as strong as its kind has room for */
 	const beat_px = timing_beat_len(s.timing, s.rate) / s.view.per_px;
 	const every = track_grid_step(beat_px);
-	const first = timing_beat_from(s.timing, s.rate, s.view.start);
-
-	for (let n = Math.max(1, Math.ceil(first / every)) * every; ; n += every)
+	const bars = Math.max(1, every / BAR_BEATS);
+	const first = Math.max(0, Math.floor(timing_bar_of_sample(
+		s.timing, s.rate, s.view.start) / bars) * bars);
+	/* a bar's line, or one of its beats'; false: past the right edge */
+	const put = (bar: number, kind: number): boolean =>
 	{
-		const x = track_view_x(s.view, timing_beat_at(s.timing, s.rate, n));
-		const kind = track_grid_kind(n);
+		const x = track_view_x(s.view, timing_bar_at(s.timing, s.rate, bar));
 		const strength = track_grid_strength(kind, beat_px);
 
 		if (x > size.w)
-			break;
+			return false;
 		g.globalAlpha = strength.line;
 		line(g, x, size.h, kind === 1 ? look.beat : look.bar);
 		g.globalAlpha = strength.number;
 		if (strength.number > 0)
-			g.fillText(String(n / BAR_BEATS + 1), x + 6, 18);
+			g.fillText(String(bar + 1), x + 6, 18);
+		return true;
+	};
+
+	for (let bar = first; ; bar += bars)
+	{
+		if (bar > 0 && !put(bar, track_grid_kind(bar * BAR_BEATS)))
+			break;
+		const { num } = timing_meter_at(s.timing, bar);
+
+		for (let k = 1; every === 1 && k < num; k++)
+			put(bar + k / num, 1);
+		if (bar === 0 && track_view_x(s.view, s.timing.offset) > size.w)
+			break;
 	}
 	g.globalAlpha = 1;
 	/* 2. the sections, or bar 1 to hold */

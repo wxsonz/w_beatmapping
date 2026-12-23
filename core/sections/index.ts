@@ -1,7 +1,6 @@
 // A song cut into sections: the bars the sections start at, 0 for bar 1's.
 // Always in order, always from 0.
-import { timing_beat_len } from "../timing/index.ts";
-import { BAR_BEATS } from "../../shared/index.ts";
+import { timing_bar_of_sample } from "../timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 
 export { sections_find } from "./sections_find.ts";
@@ -17,16 +16,15 @@ const BACK_BARS = 0.5;
 export function sections_bars(
 	t: t_timing, rate: number, length: number): number
 {
-	const bar = BAR_BEATS * timing_beat_len(t, rate);
-
-	return Math.max(1, Math.ceil((length - t.offset) / bar - 1e-9));
+	return Math.max(1,
+		Math.ceil(timing_bar_of_sample(t, rate, length) - 1e-9));
 }
 
 /* where a sample is, in bars from bar 1: 2.5 is the middle of the third */
 export function sections_bar_at(
 	t: t_timing, rate: number, sample: number): number
 {
-	return (sample - t.offset) / (BAR_BEATS * timing_beat_len(t, rate));
+	return timing_bar_of_sample(t, rate, sample);
 }
 
 export function sections_every(bars: number, each: number): number[]
