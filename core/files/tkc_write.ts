@@ -10,7 +10,7 @@ import
 	WHOLE, files_line, files_name, files_num,
 } from "./files_shared.ts";
 import type { t_file, t_sheet } from "./files_shared.ts";
-import { tja_course } from "./tja.ts";
+import { tja_course } from "./tja_write.ts";
 
 const DEN_MOST = 192;
 /* a place this near to a part of a beat is on it: ticks are rounded */

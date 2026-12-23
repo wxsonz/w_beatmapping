@@ -37,3 +37,17 @@ test("B3 what is not ours is null", () =>
 	for (const text of ["", "{}", "[]", `{"w_oditor":99}`, "null"])
 		assert.equal(project_unpack(text), null, text);
 });
+
+test("B1 a branch comes back with all its ways", () =>
+{
+	const part = { notes: WORK.charts[0].notes, effects: [] };
+	const branch = { at: 0, to: 9, rule: "p,1,2", section: -1,
+		ways: { n: part, e: { notes: [], effects: [] }, m: part } };
+	const chart = { ...WORK.charts[0], branches: [branch],
+		way: "e" as const };
+	const [back] = project_unpack(
+		project_pack({ ...WORK, charts: [chart] }))!.charts;
+
+	assert.deepEqual(back.branches, [branch]);
+	assert.equal(back.way, "e");
+});

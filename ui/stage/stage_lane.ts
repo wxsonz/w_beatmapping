@@ -1,5 +1,6 @@
 // The lane of the drum games: notes fly to the judge mark at the games' own
 // speed.
+import { branches_label } from "../../core/branches/index.ts";
 import { MARK } from "../../core/games/index.ts";
 import
 {
@@ -90,6 +91,35 @@ function draw_lines(g: CanvasRenderingContext2D, s: t_scene,
 	}
 }
 
+/* where a branch is: its band is lighter, with the way that is shown under
+ * it, so that colour is not all that says it */
+function draw_branches(
+	g: CanvasRenderingContext2D, s: t_scene, p: t_place): void
+{
+	const band = 0.8 * GAME.lane * p.k, low = (s.h + band) / 2;
+
+	for (const { at, to } of s.chart.branches ?? [])
+	{
+		/* 1. as far as it is in sight */
+		const from = Math.max(0, x_of(s, p, at));
+		const end = Math.min(s.w, x_of(s, p, to));
+
+		if (end <= from)
+			continue;
+		g.fillStyle = s.look.beat;
+		g.globalAlpha = 0.28;
+		g.fillRect(from, low - band, end - from, band);
+		g.globalAlpha = 1;
+		g.fillRect(from, low - 3, end - from, 3);
+		/* 2. its name, where there is room under the band */
+		g.fillStyle = s.look.text;
+		g.font = `${Math.round(9 + 3 * p.k)}px ${s.look.font}`;
+		if (end - from > 60 && s.h - low > 10)
+			g.fillText(`${branches_label(s.chart.way)} way`, from + 8,
+				Math.min(s.h - 3, low + 11 + 2 * p.k));
+	}
+}
+
 /* two rings, filled with light just after a note went through */
 function draw_judge(g: CanvasRenderingContext2D, s: t_scene, p: t_place,
 	last: t_note | undefined): void
@@ -119,6 +149,7 @@ function draw(g: CanvasRenderingContext2D, s: t_scene): void
 	g.globalAlpha = is_hot ? 0.2 : 0.42;
 	g.fillRect(0, (s.h - band) / 2, s.w, band);
 	g.globalAlpha = 1;
+	draw_branches(g, s, p);
 	draw_lines(g, s, p);
 	/* 2. the notes, the next one on top, those gone by faint. A slow one
 	 * is in sight for longer */

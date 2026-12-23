@@ -3,6 +3,10 @@
 // pointer it also says in words.
 import
 {
+	BRANCH_WAYS, branches_label, branches_show,
+} from "../../core/branches/index.ts";
+import
+{
 	GAMES, games_lane_name, games_lanes, games_tool,
 } from "../../core/games/index.ts";
 import type { t_kind } from "../../core/games/index.ts";
@@ -12,7 +16,7 @@ import
 } from "../../core/notes/index.ts";
 import
 {
-	timing_name, timing_tick_at, timing_tick_of,
+	timing_bar_of, timing_bar_tick, timing_name, timing_tick_at, timing_tick_of,
 } from "../../core/timing/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
 import type { t_note, t_spot } from "../../shared/index.ts";
@@ -20,7 +24,7 @@ import type { t_board } from "../board/index.ts";
 import type { t_key } from "../keys/index.ts";
 import
 {
-	panel_chart, panel_here, panel_notes,
+	panel_branch, panel_chart, panel_here, panel_notes,
 } from "../panel/index.ts";
 import type { t_panel } from "../panel/index.ts";
 import { pen_create } from "../pen/index.ts";
@@ -85,6 +89,8 @@ export type t_writing_desk =
 	readonly twice: () => void;
 	readonly flip: () => void;
 	readonly snap: (by: 1 | -1) => void;
+	/* of a TJA's branches */
+	readonly next_way: () => void;
 };
 
 function counted(n: number): string
@@ -121,6 +127,17 @@ export function writing_create(p: t_writing_parts): t_writing
 	const here = (): number => notes_snap(now_tick(), step(), last());
 	const place = (tick: number): string =>
 		timing_name(session.now().timing, tick);
+	/* the section the playhead is in, in ticks */
+	const section = (): { at: number; to: number } =>
+	{
+		const { cuts, timing } = session.now();
+		const bar = timing_bar_of(timing, here()) + 1e-9;
+		const i = cuts.findLastIndex((cut) => cut <= bar);
+		const next = cuts[i + 1] ?? Math.ceil(timing_bar_of(timing, last()));
+
+		return { at: timing_bar_tick(timing, cuts[i] ?? 0),
+			to: timing_bar_tick(timing, next) };
+	};
 	const go = (tick: number): void =>
 		player.seek(timing_tick_at(session.now().timing, rate(), tick));
 
@@ -165,6 +182,8 @@ export function writing_create(p: t_writing_parts): t_writing
 			twice: desk.twice, remove: desk.remove }),
 		...panel_here({ chart, timing, tick: here(), go,
 			set_timing: session.set_timing, set_chart: session.set_chart }),
+		...panel_branch({ chart, tick: here(), section: section(),
+			set_chart: session.set_chart }),
 		panel_chart(chart, session.set_chart)]);
 	};
 	/* 2. heard: only when it changed; notes at one time are one sound */
@@ -348,6 +367,20 @@ export function writing_create(p: t_writing_parts): t_writing
 		{
 			desk.set_pen({ snap: pen_bar_roll(pen.now().snap, by) });
 			p.say(`snap 1/${pen.now().snap}`);
+		},
+		next_way: () =>
+		{
+			const { chart } = session.now();
+			const ways = BRANCH_WAYS.map((one) => one.way);
+			const next = ways[(ways.indexOf(chart?.way ?? "m") + 1) % 3];
+
+			if (!chart?.branches?.length)
+			{
+				p.say("no branches yet: branch a section in the details");
+				return;
+			}
+			session.set_chart(branches_show(chart, next), "the way shown");
+			p.say(`the ${branches_label(next)} way is shown`);
 		},
 	};
 

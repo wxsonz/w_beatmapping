@@ -12,7 +12,8 @@ import { memon_read, memon_write } from "./memon.ts";
 import { osu_read } from "./osu_read.ts";
 import { osu_write } from "./osu_write.ts";
 import { simai_read, simai_write } from "./simai.ts";
-import { tja_read, tja_write } from "./tja.ts";
+import { tja_read } from "./tja_read.ts";
+import { tja_write } from "./tja_write.ts";
 import { tkc_write } from "./tkc_write.ts";
 
 export { NO_META, files_name, files_retime } from "./files_shared.ts";
@@ -92,6 +93,8 @@ export function files_lost(format: t_format, sheet: t_sheet): string[]
 	if (format.id === "osz" && charts.some((c) =>
 		c.notes.some((n) => n.kind === "balloon")))
 		lost.push("the hits of a balloon: osu! works them out itself");
+	if (format.id !== "tja" && charts.some((c) => c.branches?.length))
+		lost.push("the ways of a branch, but the one that is shown");
 	return lost;
 }
 

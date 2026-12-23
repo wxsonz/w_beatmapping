@@ -19,4 +19,4 @@ Turn charts into the files the games' communities use, and those into charts.
 
 ## Limits of this contract
 - osu! rounds to a millisecond, a note may be that much off; .ksh has 192 steps in a whole note.
-- Not kept: storyboards, hit sound files, camera moves, TJA branches but the master way.
+- Not kept: storyboards, hit sound files, camera moves; the ways of a TJA's branch that are not shown, in any format but TJA.

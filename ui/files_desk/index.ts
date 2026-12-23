@@ -113,7 +113,11 @@ function work_of(read: t_read, song: File, new_id: () => string): t_work
 {
 	const work = session_work(song.name.replace(/\.[^.]+$/, ""));
 
+	/* a chart that is there goes straight to its notes: nobody is asked how
+	 * to cut the song, it is 8 bars until somebody cuts it */
 	return { ...work, timing: read.timing, at: read.charts.length > 0 ? 0 : -1,
+		cutting: read.charts.length > 0
+			? { ...work.cutting, own: null, is_said: true } : work.cutting,
 		meta: read.meta.title ? { ...NO_META, ...read.meta } : work.meta,
 		charts: read.charts.map((c): t_chart => ({ ...c, id: new_id() })) };
 }

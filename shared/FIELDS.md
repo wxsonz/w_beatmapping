@@ -26,7 +26,8 @@ One row per field more than one folder reads. Change the row with the field.
 | `t_note.hits` | integer | hits | same | same | what pops a balloon; a slider's slides, 1 = no repeat |
 | `t_note.shape` | string | - | same | same | a maimai slide's way in simai, a jubeat tail 0..5 |
 | `t_note.path` | `t_point[]` | osu! px, or 0..50 for lasers; ticks from the note's start | same | same | the points of a note with a shape |
-| `t_chart` | object | - | ui/session | core/files, everything that shows notes | one difficulty for one game: `name`, `level` (number), `keys` (mania columns), `rules` (numbers by core/games' id), `notes`, `effects` |
+| `t_chart` | object | - | ui/session | core/files, everything that shows notes | one difficulty for one game: `name`, `level` (number), `keys` (mania columns), `rules` (numbers by core/games' id), `notes`, `effects`; TJA: `branches`, and `way`, the one that is shown |
+| `t_branch`, `t_way`, `t_way_part` | object | tick | core/branches, core/files | core/files, core/project, ui/board, ui/stage, ui/panel | three ways through a stretch of a chart: `at`, `to`, `section` (tick, -1: none), `rule` (TJA's text), `ways` (notes and effects of each) |
 | `t_meta` | object | `preview` in samples, -1 = none | ui/session | core/files | the song's title, artist, creator, tags |
 | `t_effect` | `tick`, `speed`, `is_hot` | ticks, times | ui/session | core/files, stage | how fast notes come from here on, and kiai or go-go |
 | `t_spot` | object | ticks, bars; `x`, `y` osu! px; `row` 0..1 | stage, board | pen, writing, main | where the pointer is in the song, on the lanes or the field, what is under it (`hit`), and inside a box (`inside`) |

@@ -152,6 +152,9 @@ test("a chart first, then its song; and one more on top", async () =>
 	assert.deepEqual(await cdp_eval(page, CHARTS), ["TJA: Hard", "TJA: Easy"]);
 	await press(page, "#undo");
 	assert.deepEqual(await cdp_eval(page, CHARTS), ["TJA: Hard"]);
+	/* the board is there, not the question how to cut it */
+	assert.equal(await cdp_eval(page, `getComputedStyle(
+		document.getElementById("prompt")).display`), "none");
 	assert.deepEqual(page.errors, []);
 });
 

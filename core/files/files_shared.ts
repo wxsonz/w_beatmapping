@@ -5,7 +5,7 @@ import { METER, timing_bar_tick, timing_tick_at, timing_tick_of }
 import { BEAT_TICKS } from "../../shared/index.ts";
 import type
 {
-	t_chart, t_effect, t_meta, t_note, t_timing,
+	t_branch, t_chart, t_effect, t_meta, t_note, t_timing, t_way_part,
 } from "../../shared/index.ts";
 
 /* what a writer gets: charts of one game, the song they are for */
@@ -187,8 +187,21 @@ export function files_retime<T extends Omit<t_chart, "id">>(chart: T,
 	/* 1. the same timing: nothing to do */
 	if (JSON.stringify(from) === JSON.stringify(to))
 		return chart;
-	/* 2. every place, at the same time in the song as before */
-	return { ...chart,
+	/* 2. every place, at the same time in the song as before; the ways of a
+	 * branch that are not shown go along */
+	const part = (one: t_way_part): t_way_part =>
+	{
+		const { notes, effects } = files_retime({ ...chart, ...one,
+			branches: undefined }, by);
+
+		return { notes, effects };
+	};
+	const branches = chart.branches?.map((b): t_branch => ({ ...b,
+		at: tick(b.at), to: tick(b.to),
+		section: b.section < 0 ? -1 : tick(b.section),
+		ways: { n: part(b.ways.n), e: part(b.ways.e), m: part(b.ways.m) } }));
+
+	return { ...chart, ...branches ? { branches } : {},
 		notes: files_in_order(chart.notes.map((n) =>
 		{
 			const at = Math.max(0, tick(n.at));

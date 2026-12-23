@@ -7,10 +7,11 @@ Run the notes page: the pen on both pictures, the panel, and the keyboard.
 - `writing_create(parts) -> t_writing`: `pen`, `show()`, `show_panel()`, `set_pen(change)`, `point(spot)`, `press(spot, is_right)`, `walk(by)`, `keys()`
 
 ## Uses
-- `ui/pen/`, `ui/session/`, `ui/player/`, `ui/stage/`, `ui/board/`, `ui/panel/`, `ui/pen_bar/`, `core/notes/`, `core/games/`, `core/timing/`
+- `ui/pen/`, `ui/session/`, `ui/player/`, `ui/stage/`, `ui/board/`, `ui/panel/`, `ui/pen_bar/`, `core/branches/`, `core/notes/`, `core/games/`, `core/timing/`
 
 ## Behaviours
 - **B1** When another game's chart is worked on, then a tool of that game is in the hand and its keys are the keyboard's.
 - **B2** When notes are written, moved, picked or deleted by the keyboard, then it is said in words what happened and where.
 - **B3** When a digit is pressed, then a note is on that lane at the playhead, on the grid, also while the song plays; the tool in the hand stays.
+- **B5** When a TJA has branches, then W shows their next way and says which.
 - **B4** When notes sound at one time, then the drum plays them once.

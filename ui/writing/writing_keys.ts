@@ -34,6 +34,8 @@ function tool_keys(d: t_writing_desk, game: t_game | null): t_key[]
 			key(k.key, k.label, () => d.set_pen({ tool: k.tool }))),
 		...marks.map((m) => key(m.key, `${m.label} on or off`, () =>
 			d.set_pen({ marks: d.now().marks ^ m.bit }))),
+		...game === "tja" ? [key("KeyW", "show another way of the branches",
+			d.next_way)] : [],
 		...digits.map((n, i) => key(`Digit${n}`,
 			"write into that lane at the playhead, also while it plays",
 			() => d.write(i))),

@@ -20,12 +20,12 @@ Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?*
 Work is saved in the browser by itself; the start page lists it. Undo and redo go back over everything, on every page. **options** has less light and motion, more contrast, and colours for colour-blind eyes.
 
 ## Not yet
-IIDX; TJA branches; storyboards and key sounds.
+IIDX; storyboards and key sounds.
 
 ## Layout
 ```
 shared/     types and limits more than one folder uses; FIELDS.md
-core/       pure: games/ (what each game has) notes/ timing/ sections/ curve/ ways/ files/ (every format) project/ zip/ tags/ tempo/ peaks/ fft/ audio_header/
+core/       pure: games/ (what each game has) notes/ branches/ timing/ sections/ curve/ ways/ files/ (every format) project/ zip/ tags/ tempo/ peaks/ fft/ audio_header/
 ui/         the page; theme.css is its look, main.ts wires it. session/ owns the work; stage/ board/ track/ draw it; pen/ writing/ cutting/ change it; files_desk/ shelf/ out/ keep and export it; keys/ is every shortcut
 cursors/    the tools as pictures, on their keys and as the pointer
 fonts/      two OFL fonts, bundled into the look

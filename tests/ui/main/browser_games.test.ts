@@ -178,3 +178,35 @@ test("a box around notes selects them, and only while it is drawn", async () =>
 		`document.getElementById("picked").textContent`), ", 2 selected");
 	assert.deepEqual(page.errors, []);
 });
+
+test("a branch: each way is written on its own, by the panel and the keys",
+	async () =>
+{
+	/* 1. one note, then three ways through the section it is in */
+	const page = await open_game("tja");
+
+	await type_key(page, "Home");
+	await type_key(page, "Enter");
+	await press(page, "[data-id=branch_add]");
+	assert.equal(await field(page, "way_shown"), "m");
+	assert.equal(await field(page, "from_master"), "90");
+	/* 2. W goes on to the normal way: one more there is only there */
+	await type_key(page, "KeyW");
+	assert.equal(await says(page), "the normal way is shown");
+	await type_key(page, "ArrowRight");
+	await type_key(page, "Enter");
+	assert.equal(await notes(page), 2);
+	await type_key(page, "KeyW");
+	assert.equal(await notes(page), 1);
+	await type_key(page, "KeyW");
+	await type_key(page, "KeyW");
+	assert.equal(await notes(page), 2);
+	/* 3. without the branch what is shown stays, and undo brings it back */
+	await press(page, "[data-id=branch_drop]");
+	assert.equal(await notes(page), 2);
+	await type_key(page, "KeyW");
+	assert.match(await says(page), /^no branches yet/);
+	await press(page, "#undo");
+	assert.equal(await field(page, "way_shown"), "n");
+	assert.deepEqual(page.errors, []);
+});

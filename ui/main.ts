@@ -398,6 +398,7 @@ function show_sections(): void
 	board.set_sections(timing, is_said ? cuts : null);
 	document.body.classList.toggle("is-cut", is_said);
 	by_id("count").textContent = String(cuts.length);
+	by_id("count_of").textContent = cuts.length === 1 ? "section" : "sections";
 	every.value = String(bars);
 	every.classList.toggle("off", own !== null);
 	by_id("game").textContent = game && GAMES[game].name;

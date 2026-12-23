@@ -3,6 +3,7 @@
 import { peaks_range } from "../../core/peaks/index.ts";
 import type { t_peaks } from "../../core/peaks/index.ts";
 import type { t_look } from "../track/index.ts";
+import { board_branch_draw } from "./board_branch.ts";
 import { ROW_HEAD, TOP_HEAD, board_is_box } from "./board_layout.ts";
 import type { t_line, t_rect, t_tile } from "./board_layout.ts";
 import type { t_moment } from "./board_motion.ts";
@@ -169,6 +170,8 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 		if (s.written.snap > 0)
 			board_grid_draw(g, line, { part: seen.part, written: s.written },
 				look);
+		board_branch_draw(g, line, { part: seen.part, written: s.written },
+			look);
 		draw_bars(g, line, seen.part, look);
 		board_notes_draw(g, line, line_look(s, seen, look));
 	});

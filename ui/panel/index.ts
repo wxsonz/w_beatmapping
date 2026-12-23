@@ -4,6 +4,7 @@
 
 type t_base =
 	{ readonly id: string; readonly label: string; readonly tip?: string };
+export { panel_branch } from "./panel_branch.ts";
 export { panel_notes } from "./panel_notes.ts";
 export { panel_chart, panel_here, panel_meta } from "./panel_song.ts";
 

@@ -1,3 +1,4 @@
+import { branches_show } from "../../../core/branches/index.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import
@@ -9,7 +10,7 @@ import { games_note } from "../../../core/games/index.ts";
 import { BEAT_TICKS as B } from "../../../shared/index.ts";
 import type
 {
-	t_effect, t_game, t_note, t_timing,
+	t_chart, t_effect, t_game, t_note, t_timing,
 } from "../../../shared/index.ts";
 
 const RATE = 48000;
@@ -185,4 +186,51 @@ test("B1 osu!: a slider over a change of tempo ends where it ends", () =>
 
 	assert.equal(Number(late_px), 1.4 * 100);
 	assert.deepEqual(files_read([again], RATE)!.charts[0].notes, [roll, late]);
+});
+
+/* a course with a branch in its bars 2 and 3, and one straight after it */
+const BRANCHED = ["1111,", "#SECTION", "#BRANCHSTART p,70,90",
+	"#N", "#SCROLL 0.5", "1,", "7008,", "#E", "11,", "7008,",
+	/* the comma before the next branch is forgotten, as in real files */
+	"#M", "1111,", "7008,", "0", "#BRANCHSTART r,1,5",
+	"#N", "0,", "#E", "2,", "#M", "2222,", "#BRANCHEND", "7008,"];
+const WAY_COUNTS = { n: 7, e: 9, m: 14 };
+
+function read_branched(text: string): Omit<t_chart, "id">
+{
+	return files_read([{ name: "a.tja", text }], RATE)!.charts[0];
+}
+
+test("B1 tja: all three ways of a branch, there and back", () =>
+{
+	/* 1. each way's own notes, balloons and speed */
+	const read = read_branched(`BPM:120\nCOURSE:Oni\nBALLOON:1,2,3,4\n#START\n${
+		BRANCHED.join("\n")}\n#END\n`);
+	const hits = { n: [1, 4], e: [2, 4], m: [3, 4] };
+
+	assert.deepEqual(read.branches!.map((b) => [b.at, b.to, b.rule, b.section]),
+		[[4 * B, 12 * B, "p,70,90", 4 * B], [12 * B, 16 * B, "r,1,5", -1]]);
+	const sheet = { ...sheet_of("tja", "tja"),
+		timing: { offset: 0, bpm: 120 }, charts: [{ ...read, id: "1" }] };
+	const [out] = FORMATS.find((f) => f.id === "tja")!.write(sheet);
+
+	for (const chart of [read, read_branched(out.text)])
+		for (const way of ["n", "e", "m"] as const)
+		{
+			const one = branches_show(chart, way);
+
+			assert.equal(one.notes.length, WAY_COUNTS[way], way);
+			assert.deepEqual(one.notes.filter((n) => n.kind === "balloon")
+				.map((n) => n.hits), hits[way], way);
+			/* 2. the normal way's speed is not the others' */
+			assert.equal(one.effects.findLast((e) => e.tick <= 5 * B)?.speed
+				?? 1, way === "n" ? 0.5 : 1, way);
+			assert.equal(one.effects.findLast((e) => e.tick <= 16 * B)?.speed
+				?? 1, 1, way);
+		}
+	/* 3. the others say that they have only one way */
+	const osz = FORMATS.find((f) => f.id === "osz")!;
+
+	assert.ok(files_lost(osz, { ...sheet, charts: [{ ...sheet.charts[0],
+		game: "taiko" }] }).some((what) => what.includes("ways")));
 });

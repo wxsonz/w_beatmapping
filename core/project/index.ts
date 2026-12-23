@@ -4,7 +4,8 @@ import { GAMES, GAME_IDS, games_note } from "../games/index.ts";
 import { timing_clean } from "../timing/index.ts";
 import type
 {
-	t_chart, t_effect, t_meta, t_note, t_point, t_timing,
+	t_branch, t_chart, t_effect, t_meta, t_note, t_point, t_timing, t_way,
+	t_way_part,
 } from "../../shared/index.ts";
 
 const VERSION = 1;
@@ -69,25 +70,51 @@ function note_of(chart: t_json, n: t_json): t_note | null
 		path: as_list(n.path).map(point_of) });
 }
 
+/* notes and changes, of a chart or of one way of a branch */
+function part_of(chart: t_json, one: t_json): t_way_part
+{
+	const effects: t_effect[] = as_list(one.effects).map((e) => ({
+		tick: num(e.tick, 0, 0), speed: num(e.speed, 1, 0.01),
+		is_hot: e.is_hot === true }));
+
+	return { effects: effects.sort((a, b) => a.tick - b.tick),
+		notes: as_list(one.notes).map((n) => note_of(chart, n))
+			.filter((n) => n !== null)
+			.sort((a, b) => a.at - b.at || a.lane - b.lane) };
+}
+
+function way_of(x: unknown): t_way
+{
+	return x === "n" || x === "e" ? x : "m";
+}
+
+function branch_of(chart: t_json, b: t_json): t_branch
+{
+	const ways = as_object(b.ways);
+	const way = (one: t_way): t_way_part =>
+		part_of(chart, as_object(ways[one]));
+
+	return { at: num(b.at, 0, 0), to: num(b.to, 0, 0), rule: text(b.rule),
+		section: num(b.section, -1), ways:
+			{ n: way("n"), e: way("e"), m: way("m") } };
+}
+
 function chart_of(c: t_json, i: number): t_chart | null
 {
 	/* 1. a game this page knows */
 	if (!GAME_IDS.includes(c.game as t_chart["game"]))
 		return null;
 	/* 2. its parts, each looked at and in order */
-	const effects: t_effect[] = as_list(c.effects).map((e) => ({
-		tick: num(e.tick, 0, 0), speed: num(e.speed, 1, 0.01),
-		is_hot: e.is_hot === true }));
+	const branches = as_list(c.branches).map((b) => branch_of(c, b))
+		.filter((b) => b.to > b.at).sort((a, b) => a.at - b.at)
+		.filter((b, k, all) => k === 0 || b.at >= all[k - 1].to);
 	const rules = Object.entries(as_object(c.rules))
 		.filter((r): r is [string, number] => typeof r[1] === "number");
 
 	return { id: text(c.id) || String(i), game: c.game as t_chart["game"],
 		name: text(c.name), level: num(c.level, 1), keys: num(c.keys, 4, 1),
-		rules: Object.fromEntries(rules),
-		effects: effects.sort((a, b) => a.tick - b.tick),
-		notes: as_list(c.notes).map((n) => note_of(c, n))
-			.filter((n) => n !== null)
-			.sort((a, b) => a.at - b.at || a.lane - b.lane) };
+		rules: Object.fromEntries(rules), ...part_of(c, c),
+		...branches.length > 0 ? { branches, way: way_of(c.way) } : {} };
 }
 
 function timing_of(t: t_json): t_timing

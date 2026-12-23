@@ -98,6 +98,23 @@ export type t_effect =
 	readonly is_hot: boolean;
 };
 
+/* the ways a TJA's branch can go: normal, expert, master */
+export type t_way = "n" | "e" | "m";
+export type t_way_part = { readonly notes: readonly t_note[];
+	readonly effects: readonly t_effect[] };
+/* a stretch of a chart with three ways through it, in ticks. The chart itself
+ * has the notes of the way that is shown; `ways` keeps the others' */
+export type t_branch =
+{
+	readonly at: number;
+	readonly to: number;
+	/* as TJA has it: "p,70,90", what is counted and from where on */
+	readonly rule: string;
+	/* where the counting starts anew before it, -1: nowhere */
+	readonly section: number;
+	readonly ways: Readonly<Record<t_way, t_way_part>>;
+};
+
 /* one difficulty for one game */
 export type t_chart =
 {
@@ -113,6 +130,9 @@ export type t_chart =
 	readonly notes: readonly t_note[];
 	/* in order */
 	readonly effects: readonly t_effect[];
+	/* in order, none over another; and the way that is shown, usually "m" */
+	readonly branches?: readonly t_branch[];
+	readonly way?: t_way;
 };
 
 /* what is known about the song; `preview` is a sample, -1: nobody said */

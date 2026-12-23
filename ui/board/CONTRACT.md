@@ -24,4 +24,5 @@ Show a song's sections laid out, to arrange, to cut, to write notes on and to li
 - **B12** When a game has lanes, then each line has a row for each, and is higher.
 - **B13** When a box is drawn with "pick", then `drag` gets the notes that are seen in it, over as many lines as it touches.
 - **B11** When something is written, then the notes are on their beats, a roll goes on on the next line, and the grid's lines come in with the room between them.
+- **B15** When a chart has branches, then their bars have a band, with the way that is shown in words.
 - **B14** When only the playhead or the pointer moved, then the picture of the sections and their notes is copied, not drawn again. Scrolled up or down, only what comes into sight is drawn.
