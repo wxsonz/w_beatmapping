@@ -7,7 +7,8 @@ Cut a song into sections, on its bars.
 - `SECTION_BARS`: 8, `SECTION_BARS_MOST`: 64
 - `sections_bars(t, rate, length)`: how many bars there are to cut
 - `sections_every(bars, each)`, `sections_toggle(cuts, bar)`, `sections_move(cuts, i, bar, bars)`: the new cuts
-- `sections_find({ mono, rate, timing }, bars)`: cuts where the song changes
+- `sections_find({ mono, rate, timing }, bars) -> { cuts, alike }`: where the song changes, and how alike any two of its bars are
+- `sections_letters(alike, cuts, bars)`: a letter for each section, "" for one that never comes back
 - `sections_bar_at(t, rate, sample)`, `sections_jump(cuts, from, by)`: where a sample is in bars, and the section start before or after it
 
 ## Uses
@@ -22,4 +23,5 @@ Cut a song into sections, on its bars.
 
 ## Limits of this contract
 - Not promised: the cuts a person would make. On charted songs the search finds 6 of 10 chorus marks (decisions/018).
+- **B10** When two sections sound alike from their starts on, then they have the same letter; a section under 2 bars, or one twice as long as the other, is like none.
 - **B9** `sections_aim`: the scissors aim at the nearest bar without a cut, the tape at the nearest cut however far, never at bar 1 or past the end; `listen` aims at nothing.

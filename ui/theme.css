@@ -586,6 +586,8 @@ body[data-page=sections] #track { height: 148px; }
 	#fill_bar .tools button { padding: 0 8px !important; }
 }
 #fill_bar .tools button { padding: 0 11px; }
+/* as wide with its count as without */
+#reuse { min-width: 134px; }
 #fill_bar label { display: flex; align-items: center; gap: 7px; }
 #fill_bar select {
 	height: 34px; padding: 0 6px; border: 0; border-radius: 3px;

@@ -1,9 +1,12 @@
 // In a real browser: the tools' cursors, and notes written on both pictures.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cdp_call, cdp_drag, cdp_eval } from "../cdp.ts";
+import { cdp_call, cdp_drag, cdp_eval, cdp_wait } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { open_song, still, use_browser } from "./song_page.ts";
+import
+{
+	load_again, open_song, still, use_browser,
+} from "./song_page.ts";
 
 use_browser();
 
@@ -381,5 +384,55 @@ test("held at the edge the board comes along, Alt and the wheel: the grid",
 	assert.equal(await notes(page), end);
 	await press(page, "#undo");
 	assert.equal(await notes(page), 0);
+	assert.deepEqual(page.errors, []);
+});
+
+test("a pattern is used again in the sections that sound alike", async () =>
+{
+	/* 1. every beat of this song is the same: so are its sections of 4 */
+	const page = await open_song();
+
+	await press(page, "#next");
+	await press(page, "[data-game=taiko]");
+	await press(page, "#keep");
+	await cdp_eval(page, `(() => {
+		const every = document.getElementById("every");
+		every.value = "4";
+		every.dispatchEvent(new Event("change"));
+	})()`);
+	await press(page, "#next");
+	await still(page);
+	const is_off = `document.getElementById("reuse").disabled`;
+
+	assert.equal(await cdp_eval(page, is_off), true);
+	/* 2. two notes in the first; the key says how many it would fill */
+	await type_key(page, "KeyF");
+	await type_key(page, "KeyD");
+	await cdp_wait(page, `!${is_off}`);
+	assert.equal(await cdp_eval(page,
+		`document.getElementById("reuse_count").textContent`), " 2");
+	await press(page, "#reuse");
+	assert.equal(await notes(page), 6);
+	assert.equal(await cdp_eval(page, is_off), true);
+	assert.match(await cdp_eval(page,
+		`document.getElementById("status").textContent`), /in section 2, 3$/);
+	/* 3. one change to take back; and the same by keyboard */
+	await press(page, "#undo");
+	assert.equal(await notes(page), 2);
+	await cdp_eval(page, `document.body.dispatchEvent(new KeyboardEvent(
+		"keydown", { code: "KeyD", ctrlKey: true, shiftKey: true,
+			bubbles: true }))`);
+	assert.equal(await notes(page), 6);
+	/* 4. opened again, it is heard by itself: nothing has to be touched */
+	await press(page, "#undo");
+	await new Promise((r) => setTimeout(r, 1000));
+	await cdp_wait(page,
+		`document.getElementById("saved").textContent === "saved"`);
+	await load_again(page);
+	await cdp_wait(page, `document.querySelector("#recent_list button")`);
+	await press(page, "#recent_list button");
+	await cdp_wait(page, `document.body.dataset.page === "notes"`);
+	await cdp_wait(page, `!${is_off}`);
+	assert.equal(await notes(page), 2);
 	assert.deepEqual(page.errors, []);
 });

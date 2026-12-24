@@ -5,7 +5,7 @@ import
 {
 	NOTES_SNAPS, notes_between, notes_flip,
 	notes_hits, notes_longest, notes_move,
-	notes_near, notes_put, notes_snap, notes_step,
+	notes_near, notes_put, notes_reuse, notes_snap, notes_step,
 } from "../../../core/notes/index.ts";
 import { BEAT_TICKS } from "../../../shared/index.ts";
 import type { t_note } from "../../../shared/index.ts";
@@ -127,4 +127,27 @@ test("B7 flipped twice, every kind of every game is as it was", () =>
 					&& kind !== "spinner" && kind !== "bananas")
 					assert.notDeepEqual(once, [note], `${game} ${kind}`);
 			}
+});
+
+test("B8 a written part is copied to the empty ones with its letter", () =>
+{
+	const part = (at: number, to: number, letter: string)
+		: { at: number; to: number; letter: string } => ({ at, to, letter });
+	const parts = [part(0, 100, "A"), part(100, 200, ""), part(200, 300, "A"),
+		part(300, 400, "A"), part(400, 450, "A"), part(450, 550, "")];
+	/* 1. from the nearest; the third has its own already, and keeps it */
+	const written = [don(10), roll(60, 90), don(230)];
+	const { notes, filled } = notes_reuse(written, parts);
+
+	assert.deepEqual(filled, [3, 4]);
+	assert.deepEqual(notes.map((n) => n.at), [10, 60, 230, 330, 430]);
+	/* 2. two as near: the one before; what is cut off is left out */
+	const between = notes_reuse([don(10), roll(40, 90), don(480)],
+		[part(0, 100, "A"), part(100, 150, "A"), part(450, 550, "A")]);
+
+	assert.deepEqual(between.notes.map((n) => n.at), [10, 40, 110, 480]);
+	/* 3. a long note that reaches in takes the room; nothing to do is that */
+	assert.deepEqual(notes_reuse([don(10), roll(150, 250)],
+		parts.slice(0, 3)).filled, []);
+	assert.deepEqual(notes_reuse([], parts), { notes: [], filled: [] });
 });

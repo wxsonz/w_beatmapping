@@ -114,6 +114,17 @@ function draw_bars(g: CanvasRenderingContext2D, line: t_line, part: t_part,
 	}
 }
 
+/* the part of the song a section is: the same letter comes again */
+function draw_letter(g: CanvasRenderingContext2D, tile: t_tile,
+	letter: string, look: t_look): void
+{
+	const right = board_is_row(tile) ? ROW_HEAD - 6 : tile.w;
+
+	g.fillStyle = look.head;
+	g.font = `15px ${look.font}`;
+	g.fillText(letter, right - g.measureText(letter).width - 7, 19);
+}
+
 /* a section's number, and a few words with it */
 function draw_name(g: CanvasRenderingContext2D, tile: t_tile,
 	{ index, says }: { index: number; says: string }, look: t_look): void
@@ -153,6 +164,7 @@ export type t_tile_look =
 	/* which section, from 0 */
 	readonly index: number;
 	readonly plays: boolean;
+	readonly letter: string;
 	/* for each of its lines the part in sight and its wave; null: none is */
 	readonly seen: readonly (t_seen | null)[];
 	readonly written: t_written;
@@ -183,6 +195,7 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 	/* 2. what is on it comes in as it lands */
 	g.globalAlpha = done ** 3;
 	draw_name(g, tile, { index: s.index, says: long }, look);
+	draw_letter(g, tile, s.letter, look);
 	tile.lines.forEach((line, i) =>
 	{
 		const seen = s.seen[i];

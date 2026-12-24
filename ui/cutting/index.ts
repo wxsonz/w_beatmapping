@@ -22,6 +22,8 @@ export type t_cutting_parts =
 	readonly show: (sample: number) => void;
 	readonly play_from: (sample: number) => void;
 	readonly say: (what: string) => void;
+	/* for each section the part of the song it is, "": like no other */
+	readonly letters: () => readonly string[];
 };
 export type t_cutting_desk =
 {
@@ -83,7 +85,10 @@ export function cutting_create(p: t_cutting_parts): t_cutting_desk
 
 		p.player.seek(at);
 		p.show(at);
-		p.say(`section ${cuts.indexOf(bar) + 1}, bar ${bar + 1}`);
+		const at_cut = cuts.indexOf(bar), letter = p.letters()[at_cut];
+
+		p.say(`section ${at_cut + 1}, ${letter ? `part ${letter}, ` : ""
+			}bar ${bar + 1}`);
 	};
 	/* 2. the keys: a step by bar for those who cut without a pointer */
 	const by_bar = (by: 1 | -1): void =>

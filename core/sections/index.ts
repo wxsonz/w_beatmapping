@@ -4,7 +4,9 @@ import { timing_bar_of_sample } from "../timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 
 export { sections_find } from "./sections_find.ts";
-export type { t_sections_ask } from "./sections_find.ts";
+export type { t_sections_ask, t_sections_found } from "./sections_find.ts";
+export { sections_letters } from "./sections_letters.ts";
+export type { t_alike } from "./sections_alike.ts";
 
 /* a section, until somebody says otherwise; and the longest to ask for */
 export const SECTION_BARS = 8;

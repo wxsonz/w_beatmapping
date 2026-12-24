@@ -4,7 +4,7 @@
 Show a song's sections laid out, to arrange, to cut, to write notes on and to listen to.
 
 ## Publishes
-- `board_create(canvas, calls) -> t_board`: `open(song, peaks)`, `set_sections(timing, cuts)`, `fall()`, `arrange(kind)`, `set_written(written)`, `set_mark(mark)`, `set_hand(hand)`, `set_head(sample, follow)`
+- `board_create(canvas, calls) -> t_board`: `open(song, peaks)`, `set_sections(timing, cuts, letters)`, `fall()`, `arrange(kind)`, `set_written(written)`, `set_mark(mark)`, `set_hand(hand)`, `set_head(sample, follow)`
 - `t_arrangement`: `line`, `rows`, `boxes`
 
 ## Uses
@@ -28,4 +28,5 @@ Show a song's sections laid out, to arrange, to cut, to write notes on and to li
 - **B14** When only the playhead or the pointer moved, then the picture of the sections and their notes is copied, not drawn again. Scrolled up or down, only what comes into sight is drawn.
 - **B16** However it is arranged and zoomed, there is room before a line's first beat for a big note.
 - **B17** When something is dragged, then `trail` says every line it went over and from where to where. A stroke that starts straight down stays on its beat. Held near an edge, the board comes along.
+- **B19** When sections are the same part of the song, then their heads have the same letter.
 - **B18** When the pointer is on a section's head while notes are written, then the spot has that `section`, and the head is lit with `calls.head_says()`.

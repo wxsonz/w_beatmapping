@@ -10,6 +10,7 @@ Run the notes page: the pen on both pictures, the panel, and the keyboard.
 - `ui/pen/`, `ui/session/`, `ui/player/`, `ui/stage/`, `ui/board/`, `ui/panel/`, `ui/pen_bar/`, `core/branches/`, `core/notes/`, `core/games/`, `core/timing/`
 
 ## Behaviours
+- **B20** When patterns are used again, then every empty section gets the notes of the nearest written one with its letter, as one change; what has notes stays.
 - **B1** When another game's chart is worked on, then a tool of that game is in the hand and its keys are the keyboard's.
 - **B2** When notes are written, moved, picked or deleted by the keyboard, then it is said in words what happened and where.
 - **B3** When a key that writes is pressed (`core/games/`), then a note is at the playhead, on the grid, also while the song plays; the tool in the hand stays. At rest keys held together are one chord, and when all are up the playhead goes one step on.

@@ -1,7 +1,7 @@
 // What a song sounds like at every half beat: how loud each band is, how much
 // it gains in hits, and which notes of the scale sound.
 import { fft_run, fft_tables } from "../fft/index.ts";
-import { timing_bar_at, timing_bar_of_sample } from "../timing/index.ts";
+import { timing_bar_at } from "../timing/index.ts";
 import type { t_timing } from "../../shared/index.ts";
 
 export type t_sections_ask =
@@ -20,8 +20,10 @@ export type t_measured =
 
 /* a bar's parts that are compared one with one: half beats */
 export const SLOTS = 8;
-/* a window of about this long, every quarter of it */
+/* a window of about this long; so many in a slot, in the same places of each,
+ * so that the same bar measures the same wherever it is */
 const WINDOW_S = 0.186;
+const WINDOWS = 3;
 /* so many bands between these, each a step higher in pitch */
 const BANDS = 24;
 const LOW_HZ = 40;
@@ -73,11 +75,11 @@ function lines_of(size: number, rate: number)
 	return { band, note };
 }
 
-/* the power of every line in the window at `at` and in the one `hop` after it.
- * Both go through one transform, one as its real half and one as its
- * imaginary: that takes half the time */
-function spectra_create(mono: Float32Array, size: number, hop: number)
-	: (at: number) => [Float64Array, Float64Array]
+/* the power of every line in the windows that start at two samples. Both go
+ * through one transform, one as its real half and one as its imaginary: that
+ * takes half the time */
+function spectra_create(mono: Float32Array, size: number)
+	: (a: number, b: number) => [Float64Array, Float64Array]
 {
 	const tables = fft_tables(size);
 	const re = new Float64Array(size), im = new Float64Array(size);
@@ -85,13 +87,13 @@ function spectra_create(mono: Float32Array, size: number, hop: number)
 	const hann = re.map((_, k) =>
 		0.5 - 0.5 * Math.cos((2 * Math.PI * k) / size));
 
-	return (at) =>
+	return (a, b) =>
 	{
-		/* 1. in together; past the end there is silence */
+		/* 1. in together; past either end there is silence */
 		for (let k = 0; k < size; k++)
 		{
-			re[tables.rev[k]] = mono[at + k] * hann[k];
-			im[tables.rev[k]] = (mono[at + hop + k] ?? 0) * hann[k];
+			re[tables.rev[k]] = (mono[a + k] ?? 0) * hann[k];
+			im[tables.rev[k]] = (mono[b + k] ?? 0) * hann[k];
 		}
 		fft_run(tables, re, im);
 		/* 2. apart: what is even in the lines is the first one's */
@@ -109,12 +111,11 @@ function spectra_create(mono: Float32Array, size: number, hop: number)
 export function sections_measure(s: t_sections_ask, bars: number): t_measured
 {
 	const size = 2 ** Math.round(Math.log2(s.rate * WINDOW_S));
-	const hop = size / 4, lines = lines_of(size, s.rate);
-	const spectra = spectra_create(s.mono, size, hop);
+	const lines = lines_of(size, s.rate);
+	const spectra = spectra_create(s.mono, size);
 	const empty = (wide: number): number[][] => Array.from(
 		{ length: bars * SLOTS }, () => new Array<number>(wide).fill(0));
 	const out = { tone: empty(BANDS), notes: empty(NOTES), hits: empty(BANDS) };
-	const windows = new Array<number>(bars * SLOTS).fill(0);
 	const held: { before: number[] | null } = { before: null };
 	/* 1. one window's notes and bands, added to its slot */
 	const add = (slot: number, power: Float64Array): void =>
@@ -136,24 +137,18 @@ export function sections_measure(s: t_sections_ask, bars: number): t_measured
 				Math.max(0, now[band] - (held.before ?? now)[band]);
 		}
 		held.before = now;
-		windows[slot]++;
 	};
 
-	/* 2. all windows, two at a time */
-	for (let at = 0; at + size <= s.mono.length; at += 2 * hop)
-		spectra(at).forEach((power, i) =>
-		{
-			const slot = Math.floor(SLOTS * timing_bar_of_sample(
-				s.timing, s.rate, at + i * hop + size / 2));
+	/* 2. all windows, two at a time; a slot's mean is what is kept */
+	const count = bars * SLOTS * WINDOWS;
+	const start = (i: number): number => Math.round(timing_bar_at(
+		s.timing, s.rate, (i + 0.5) / (SLOTS * WINDOWS)) - size / 2);
 
-			if (slot >= 0 && slot < windows.length)
-				add(slot, power);
-		});
-	/* 3. a slot's mean */
-	for (const rows of Object.values(out))
-		rows.forEach((row, i) => row.forEach((v, k) =>
+	for (let i = 0; i < count; i += 2)
+		spectra(start(i), start(i + 1)).forEach((power, k) =>
 		{
-			row[k] = v / Math.max(1, windows[i]);
-		}));
+			if (i + k < count)
+				add(Math.floor((i + k) / WINDOWS), power);
+		});
 	return out;
 }

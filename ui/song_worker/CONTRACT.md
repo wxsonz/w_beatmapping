@@ -4,7 +4,7 @@
 Run `core/tempo/` and `core/sections/`'s search off the page's thread.
 
 ## Publishes
-- `song_worker_tempo(start, song) -> Promise<t_tempo_result | null>`, `song_worker_sections(start, song, timing) -> Promise<number[] | null>`
+- `song_worker_tempo(start, song) -> Promise<t_tempo_result | null>`, `song_worker_sections(start, song, timing) -> Promise<t_sections_found | null>`
 - `worker_entry.ts`: the bundle `dist/song_worker.js`
 
 ## Behaviours

@@ -11,7 +11,7 @@ import
 } from "../../core/games/index.ts";
 import
 {
-	notes_hits, notes_near, notes_say, notes_snap, notes_step,
+	notes_hits, notes_near, notes_reuse, notes_say, notes_snap, notes_step,
 } from "../../core/notes/index.ts";
 import
 {
@@ -54,6 +54,8 @@ export type t_writing_parts =
 	readonly picked: (count: number) => void;
 	readonly say: (what: string) => void;
 	readonly jump: (by: 1 | -1) => void;
+	/* for each section the part of the song it is, "": like no other */
+	readonly letters: () => readonly string[];
 };
 export type t_writing =
 {
@@ -71,6 +73,10 @@ export type t_writing =
 	/* what a click on a section's head does, in a word */
 	readonly head_says: () => string;
 	readonly keys: () => readonly t_key[];
+	/* empty sections get the notes of a written one that sounds alike; how
+	 * many would */
+	readonly reuse: () => void;
+	readonly reusable: () => number;
 	/* a key went up; null: nobody knows which are still down */
 	readonly key_up: (code: string | null) => void;
 	/* while Ctrl is held the tool that writes is the one that selects */
@@ -102,6 +108,7 @@ export type t_writing_desk =
 	readonly copy: (is_cut: boolean) => void;
 	readonly paste: () => void;
 	readonly twice: () => void;
+	readonly reuse: () => void;
 	readonly flip: () => void;
 	readonly snap: (by: 1 | -1) => void;
 	/* of a TJA's branches */
@@ -149,6 +156,17 @@ export function writing_create(p: t_writing_parts): t_writing
 
 		return { at: timing_bar_tick(timing, cuts[i] ?? 0),
 			to: timing_bar_tick(timing, next) };
+	};
+	/* the notes with every empty section filled that can be */
+	const reused = (): ReturnType<typeof notes_reuse> =>
+	{
+		const { notes, cuts, timing } = session.now(), letters = p.letters();
+
+		return notes_reuse(notes, cuts.map((cut, i) => ({
+			at: timing_bar_tick(timing, cut), letter: letters[i] ?? "",
+			to: i + 1 < cuts.length
+				? timing_bar_tick(timing, cuts[i + 1]) : last(),
+		})));
 	};
 	const go = (tick: number): void =>
 		player.seek(timing_tick_at(session.now().timing, rate(), tick));
@@ -432,6 +450,17 @@ export function writing_create(p: t_writing_parts): t_writing
 				p.say(`${counted(pen.paste(start + beats * BEAT_TICKS))
 				} copied after`);
 		},
+		reuse: () =>
+		{
+			const { notes, filled } = reused();
+			const list = filled.map((i) => i + 1).join(", ");
+
+			if (list !== "")
+				session.set_notes(notes, "patterns used again");
+			p.say(list !== "" ? `patterns used again in section ${list}`
+				: "write a section with a letter first: the empty ones with "
+					+ "that letter get its notes");
+		},
 		flip: () =>
 		{
 			pen.flip();
@@ -466,7 +495,8 @@ export function writing_create(p: t_writing_parts): t_writing
 			h.lane = spot.lane ?? h.lane;
 			point(null);
 		},
-		snap: desk.snap,
+		snap: desk.snap, reuse: desk.reuse,
+		reusable: () => reused().filled.length,
 		head_says: () => HEAD_SAYS[pen.now().tool] ?? "fill",
 		keys: () => writing_keys(desk, session.now().chart),
 		lend: (is_held) =>

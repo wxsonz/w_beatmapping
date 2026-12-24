@@ -127,6 +127,7 @@ function say(code: t_word): void
 const on_canvas = { pixel_ratio: () => window.devicePixelRatio, look };
 const cutting = cutting_create({
 	session, player, play_from, say: tell,
+	letters: () => search.letters(),
 	mark: (mark) =>
 	{
 		track.set_mark(mark);
@@ -137,6 +138,7 @@ const cutting = cutting_create({
 });
 const writing = writing_create({
 	session, player, say: tell, jump: cutting.jump,
+	letters: () => search.letters(),
 	stage: () => stage, board: () => board, panel: () => panel,
 	bar: () => pen_bar, is_here: () => steps.now() === "notes",
 	picked: (count) =>
@@ -235,6 +237,7 @@ const show_level = meter_create(by_id("meter"));
 
 const search = search_create({
 	session, timing_bar, track, board, keys: search_keys, page: steps.now, say,
+	heard: () => show_all(),
 	new_worker: () => new Worker("song_worker.js"),
 });
 
@@ -378,6 +381,10 @@ function show_all(): void
 	/* 2. the deck */
 	charts_bar.show(charts, at);
 	by_id("note_count").textContent = String(notes.length);
+	const count = writing.reusable();
+
+	by_id<HTMLButtonElement>("reuse").disabled = count === 0;
+	by_id("reuse_count").textContent = count > 0 ? ` ${count}` : "";
 	for (const [id, what] of [["undo", now.can_undo],
 		["redo", now.can_redo]] as const)
 	{
@@ -398,7 +405,10 @@ function show_sections(): void
 	/* 1. the two pictures of them, and the keys */
 	track.set_sections(
 		["sections", "notes"].includes(steps.now()) ? cuts : null);
-	board.set_sections(timing, is_said ? cuts : null);
+	board.set_sections(timing, is_said ? cuts : null, search.letters());
+	/* found out while nobody waits for it */
+	if (is_said && ["sections", "notes"].includes(steps.now()))
+		void search.listen();
 	document.body.classList.toggle("is-cut", is_said);
 	by_id("count").textContent = String(cuts.length);
 	by_id("count_of").textContent = cuts.length === 1 ? "section" : "sections";
@@ -660,6 +670,7 @@ on("game", () => go("game"));
 on("undo", () => undo(false));
 on("redo", () => undo(true));
 on("panel_key", toggle_panel);
+on("reuse", writing.reuse);
 on("keep", () => session.cut_every(SECTION_BARS));
 on("help_key", () => keys_list(by_id("key_list"), key_table(), steps.now()));
 every.addEventListener("change", () => session.cut_every(every.valueAsNumber));

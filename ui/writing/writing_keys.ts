@@ -64,6 +64,8 @@ export function writing_keys(
 		key("KeyC", "copy", () => d.copy(false), CTRL),
 		key("KeyX", "cut out", () => d.copy(true), CTRL),
 		key("KeyV", "paste at the playhead", d.paste, CTRL),
+		key("KeyD", "fill empty sections from written ones with their letter",
+			d.reuse, { ctrl: true, shift: true }),
 		key("KeyD", "copy right after", d.twice, CTRL),
 		key("KeyH", "flip as in a mirror", d.flip, CTRL),
 		key("ArrowLeft", move, () => d.move(-1, 0), SHIFT),

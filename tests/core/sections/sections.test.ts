@@ -3,7 +3,7 @@ import { test } from "node:test";
 import
 {
 	sections_aim, sections_bars, sections_every, sections_find,
-	sections_jump, sections_move, sections_toggle,
+	sections_jump, sections_letters, sections_move, sections_toggle,
 } from "../../../core/sections/index.ts";
 
 test("B1 every 8 bars, the last is what is left", () =>
@@ -54,21 +54,22 @@ test("B4 found: where the song changes, not every 8", () =>
 	const loud = [4, 12, 8, 8].flatMap(
 		(n, i) => new Array<number>(n).fill([0.05, 0.9, 0.2, 0.9][i]));
 	const cuts = sections_find(
-		{ mono: noise_song(loud, rate), rate, timing }, 32);
+		{ mono: noise_song(loud, rate), rate, timing }, 32).cuts;
 
 	assert.deepEqual([4, 16, 24].filter((bar) => !cuts.includes(bar)), []);
 	assert.ok(cuts[0] === 0 && cuts.length <= 5, String(cuts));
 	/* a fade and silence after it are no sections of their own */
 	const ends = [...loud, 0.02, 0.004, 0, 0];
 	const with_end = sections_find(
-		{ mono: noise_song(ends, rate), rate, timing }, 36);
+		{ mono: noise_song(ends, rate), rate, timing }, 36).cuts;
 
 	assert.ok(with_end.every((bar) => bar <= 24), String(with_end));
 	const flat = new Float32Array(32 * 2 * rate);
 
-	assert.deepEqual(sections_find({ mono: flat, rate, timing }, 32),
+	assert.deepEqual(sections_find({ mono: flat, rate, timing }, 32).cuts,
 		[0, 8, 16, 24]);
-	assert.deepEqual(sections_find({ mono: flat, rate, timing }, 1), [0]);
+	assert.deepEqual(sections_find({ mono: flat, rate, timing }, 1).cuts,
+		[0]);
 });
 
 /* bars at 120 BPM, all as loud: a tune of 8 notes a bar for each letter */
@@ -91,9 +92,18 @@ test("B4 found: where another tune starts, as loud as the last", () =>
 	const rate = 22050, timing = { offset: 0, bpm: 120 };
 	const bars = "AAAAAAAA" + "CC" + "BBBBBBBB" + "AAAAAAAA" + "DDDDDD";
 
-	assert.deepEqual(sections_find(
-		{ mono: tune_song(bars, rate), rate, timing }, bars.length),
-	[0, 8, 10, 18, 26]);
+	const { cuts, alike } = sections_find(
+		{ mono: tune_song(bars, rate), rate, timing }, bars.length);
+
+	assert.deepEqual(cuts, [0, 8, 10, 18, 26]);
+	/* B10: the tune that comes back has a letter, also when cut elsewhere */
+	assert.deepEqual(sections_letters(alike, cuts, 32), ["A", "", "", "A", ""]);
+	assert.deepEqual(sections_letters(alike, [0, 4, 8, 18, 22, 26, 29], 32),
+		["A", "A", "", "A", "A", "B", "B"]);
+	/* a single bar, or a piece of a long one, is like nothing */
+	assert.deepEqual(sections_letters(alike, [0, 1, 18, 21], 32),
+		["", "", "", ""]);
+	assert.deepEqual(sections_letters([], [0, 8], 32), ["", ""]);
 });
 
 test("B5 jumps go to the next start, or back past the one just begun", () =>

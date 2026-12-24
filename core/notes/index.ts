@@ -4,6 +4,9 @@ import { GAMES, MARK, games_kind, games_voice } from "../games/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
 import type { t_game, t_note } from "../../shared/index.ts";
 
+export { notes_reuse } from "./notes_reuse.ts";
+export type { t_part } from "./notes_reuse.ts";
+
 /* parts of a beat a note can be set to */
 export const NOTES_SNAPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48];
 /* a roll is heard this often in a beat */

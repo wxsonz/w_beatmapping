@@ -69,6 +69,7 @@ type t_held =
 	timing: t_timing;
 	/* null: the song is not cut yet, the board is empty */
 	cuts: readonly number[] | null;
+	letters: readonly string[];
 	kind: t_arrangement;
 	layout: t_layout | null;
 	zoom: t_zoom;
@@ -118,9 +119,10 @@ export type t_board_calls =
 export type t_board =
 {
 	readonly open: (song: t_song, peaks: t_peaks) => void;
-	/* null: not cut yet. The first cuts fall, later ones slide */
-	readonly set_sections: (
-		timing: t_timing, cuts: readonly number[] | null) => void;
+	/* null: not cut yet. The first cuts fall, later ones slide. `letters`:
+	 * which are the same part of the song, "" for one like none */
+	readonly set_sections: (timing: t_timing, cuts: readonly number[] | null,
+		letters: readonly string[]) => void;
 	/* all of them fall again */
 	readonly fall: () => void;
 	readonly arrange: (kind: t_arrangement) => void;
@@ -195,6 +197,7 @@ function tiles_of(canvas: HTMLCanvasElement, h: t_held, now_ms: number,
 {
 	return h.layout!.tiles.flatMap((tile, i) =>
 	{
+		/* 1. where it is now; out of sight it is not drawn */
 		const at = on_screen(h, board_moment(h.moves[i], tile, now_ms));
 		const { x, y, w, h: high } = at.rect;
 
@@ -202,6 +205,7 @@ function tiles_of(canvas: HTMLCanvasElement, h: t_held, now_ms: number,
 			|| y + high <= 0 || (at.done <= 0 && h.moves[i]?.is_fall))
 			return [];
 		return [{ tile, s: { at, index: i, plays: i === h.plays,
+			letter: h.letters[i] ?? "",
 			seen: tile.lines.map((line) => seen_of(canvas, h, tile, line)),
 			written: h.written, stamps } }];
 	});
@@ -394,6 +398,7 @@ export function board_create(
 {
 	const h: t_held = {
 		song: null, peaks: null, timing: { offset: 0, bpm: 120 }, cuts: null,
+		letters: [],
 		kind: "rows", layout: null, zoom: ZOOM_NONE, waves: new Map(),
 		written: BOARD_EMPTY, mark: null,
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
@@ -535,10 +540,16 @@ export function board_create(
 				zoom: ZOOM_NONE, mark: null });
 			redraw();
 		},
-		set_sections: (timing, cuts) =>
+		set_sections: (timing, cuts, letters) =>
 		{
 			const is_first = h.cuts === null && cuts !== null;
 
+			if (String(letters) !== String(h.letters))
+			{
+				h.letters = letters;
+				tools.kept.forget();
+				redraw();
+			}
 			if (timing === h.timing && String(cuts) === String(h.cuts))
 				return;
 			slide(() => Object.assign(h, { timing, cuts }));
