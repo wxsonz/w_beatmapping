@@ -119,6 +119,12 @@ test("the game is asked for, then the song is cut", async () =>
 	assert.deepEqual([await cdp_eval(page, wip), await cdp_eval(page,
 		`document.body.dataset.page`), await cdp_eval(page,
 		`document.getElementById("next").disabled`)], [false, "game", true]);
+	/* a yes is asked for again as long as nothing is written */
+	await pick_game(page, "osu");
+	await press(page, "#back");
+	await press(page, "[data-game=osu]");
+	assert.equal(await cdp_eval(page, wip), true);
+	await press(page, "#wip [data-close]");
 	/* 2. a game leads to the sections: 13 bars, so 8 and 5 */
 	await pick_game(page, "taiko");
 	assert.deepEqual(await seen(page, nav),

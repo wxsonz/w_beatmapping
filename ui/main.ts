@@ -11,9 +11,10 @@ import { board_create } from "./board/index.ts";
 import type { t_arrangement } from "./board/index.ts";
 import { charts_bar_create } from "./charts_bar/index.ts";
 import { cutting_create } from "./cutting/index.ts";
-import { dialog_ask, dialog_create } from "./dialog/index.ts";
+import { dialog_create } from "./dialog/index.ts";
 import { files_desk_create, files_out_create } from "./files_desk/index.ts";
 import type { t_folder, t_opened } from "./files_desk/index.ts";
+import { game_row_create } from "./game_row/index.ts";
 import { keys_find, keys_is_typing, keys_list } from "./keys/index.ts";
 import type { t_key } from "./keys/index.ts";
 import { knob_create } from "./knob/index.ts";
@@ -46,6 +47,9 @@ import type { t_word } from "./words/index.ts";
 import { writing_create } from "./writing/index.ts";
 
 const OPTIONS_AT = "w_oditor options";
+/* "?v=...", as tools/build.ts wrote it: the worker is of the same build */
+const VERSION = new URL(
+	(document.currentScript as HTMLScriptElement).src).search;
 /* the panel's place and the page's words follow the playhead this often */
 const REST_MS = 120;
 
@@ -62,7 +66,6 @@ const file = by_id<HTMLInputElement>("file");
 const every = by_id<HTMLInputElement>("every");
 const search_keys =
 	[by_id<HTMLButtonElement>("find"), by_id<HTMLButtonElement>("auto")];
-const game_keys = [...by_id("game_row").children] as HTMLButtonElement[];
 /* the one frame asked for while the song plays, 0: none; and what waits for
  * the playhead to rest */
 const wait = { frame: 0, rest: 0 };
@@ -242,7 +245,7 @@ const show_level = meter_create(by_id("meter"));
 const search = search_create({
 	session, timing_bar, track, board, keys: search_keys, page: steps.now, say,
 	heard: () => show_all(),
-	new_worker: () => new Worker("song_worker.js"),
+	new_worker: () => new Worker(`song_worker.js${VERSION}`),
 });
 
 /* === files in and out === */
@@ -425,8 +428,7 @@ function show_sections(): void
 	every.value = String(bars);
 	every.classList.toggle("off", own !== null);
 	by_id("game").textContent = game && GAMES[game].name;
-	for (const key of game_keys)
-		key.ariaPressed = String(key.dataset.game === game);
+	game_row.show(game);
 	/* 2. a question dances to this timing */
 	if (is_question())
 		beat_light.start(timing.bpm);
@@ -609,22 +611,14 @@ const help = dialog_create(by_id("help"), by_id("help_key"));
 
 dialog_create(by_id("options"), by_id("options_key"));
 
-const ask_wip = dialog_ask(by_id("wip"), by_id("wip_yes"));
-
-/* a game that is not ready is asked about, until there is a chart for it */
-function press_game(key: HTMLButtonElement): void
-{
-	const game = key.dataset.game as t_game;
-	const is_known = session.now().charts.some((c) => c.game === game);
-
-	if (!key.classList.contains("wip") || is_known)
-	{
-		pick_game(game);
-		return;
-	}
-	by_id("wip_title").textContent = `${GAMES[game].name} is not ready yet`;
-	ask_wip(() => pick_game(game));
-}
+const game_row = game_row_create({
+	row: by_id("game_row"), box: by_id("wip"), title: by_id("wip_title"),
+	yes: by_id("wip_yes"),
+}, {
+	pick: pick_game,
+	is_written: (game) => session.now().charts.some(
+		(c) => c.game === game && c.notes.length > 0),
+});
 
 /* what the keyboard does on the page shown; the help lists the same */
 function key_table(): t_key[]
@@ -709,8 +703,6 @@ strip_create({
 }, (by) => session.cut_every(session.now().cutting.every * 2 ** by));
 for (const key of search_keys)
 	key.addEventListener("click", () => void search.sections());
-for (const key of game_keys)
-	key.addEventListener("click", () => press_game(key));
 band_create(by_id("band"), [by_id("stage"), by_id("board")],
 	writing.pen.is_band);
 tip_create(document.documentElement, by_id("tip"));
