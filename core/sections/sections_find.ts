@@ -1,147 +1,67 @@
-// Where a song changes: each bar's sound is measured, and the song is cut
-// where the bars after differ most from the bars before, into lengths people
-// use. The numbers were fitted on charted songs: decisions/009.
-import { fft_run, fft_tables } from "../fft/index.ts";
-import { timing_bar_at, timing_bar_of_sample } from "../timing/index.ts";
-import type { t_timing } from "../../shared/index.ts";
+// Where a song changes: four clues for every bar line, and the cuts with the
+// most of them for the least cost. The numbers were fitted on charted songs
+// and on one the owner cut by ear: decisions/009 and 018.
+import
+{
+	sections_alike, sections_contrast, sections_mean, sections_repeats,
+} from "./sections_alike.ts";
+import
+{
+	SLOTS, sections_heard, sections_measure,
+} from "./sections_measure.ts";
+import type { t_sections_ask } from "./sections_measure.ts";
 
-/* a window of about this long, every half of it */
-const WINDOW_S = 0.093;
-/* so many bands between these, each a step higher in pitch */
-const BANDS = 16;
-const LOW_HZ = 40;
-const HIGH_HZ = 11025;
-/* power that counts as none */
-const FLOOR = 1e-3;
-/* how much the sound says against its hits */
-const SOUND_SAYS = 2;
-/* bars compared either side of a cut */
-const REACHES = [1, 4];
-/* a bar this much quieter than the middle one has nothing left to cut */
-const QUIET = 0.15;
-/* the longest section, and what a length costs next to 8 bars */
+export type { t_sections_ask } from "./sections_measure.ts";
+
+/* bars either side of a cut whose tone is compared; and whose hits */
+const TONE_REACHES = [2, 4];
+const HITS_REACH = 2;
+/* clues that differ by less than this do not differ: rounding */
+const NOTHING = 1e-4;
+/* the longest section, and what a length costs: 8 bars are a gain, so are 12
+ * and 16; a break of 2 costs little more than any even length */
 const LONGEST = 16;
-const COST = { four: 0.7, long: 0.3, even: 1, odd: 1.5, three: 2, tiny: 2.5 };
+const COST =
+{
+	eight: -0.5, long: -0.2, some: 0.2, two: 0.5, odd: 1, three: 1.5, one: 3,
+};
 /* the song's last hit and its echo are no section: its last has as many bars
  * at least */
 const LAST_LEAST = 3;
 
-export type t_sections_ask =
-{
-	readonly mono: Float32Array;
-	readonly rate: number;
-	readonly timing: t_timing;
-};
-
 function length_cost(bars: number): number
 {
 	if (bars === 8)
-		return 0;
-	if (bars < 4)
-		return bars === 3 ? COST.three : COST.tiny;
-	if (bars === 4)
-		return COST.four;
+		return COST.eight;
 	if (bars === 12 || bars === 16)
 		return COST.long;
-	return bars % 2 === 0 ? COST.even : COST.odd;
+	if (bars <= 3)
+		return [COST.one, COST.two, COST.three][bars - 1];
+	if (bars === 4 || bars === 6)
+		return COST.some;
+	return bars % 2 === 0 ? COST.two : COST.odd;
 }
 
-/* the bars up to the last that is not a fade or silence */
-function heard_bars(s: t_sections_ask, bars: number): number
+/* how much the hits of the bars from each bar on differ from those before */
+function hits_change(hits: readonly number[][], bars: number): number[]
 {
-	const loud = Array.from({ length: bars }, (_, bar) =>
-	{
-		const from = Math.round(timing_bar_at(s.timing, s.rate, bar));
-		const to = Math.round(timing_bar_at(s.timing, s.rate, bar + 1));
-		const part = s.mono.subarray(Math.max(0, from), Math.max(0, to));
+	const mean = (from: number, to: number, band: number): number =>
+		sections_mean(hits.slice(from * SLOTS, to * SLOTS)
+			.map((row) => row[band]));
 
-		return Math.sqrt(part.reduce((a, v) => a + v * v, 0) / (to - from));
-	});
-	const usual = [...loud].sort((a, b) => a - b)[bars >> 1];
-
-	return loud.findLastIndex((v) => v >= QUIET * usual) + 1;
+	return Array.from({ length: bars }, (_, i) => i === 0 ? 0
+		: Math.hypot(...hits[0].map((_, band) =>
+			mean(i, i + HITS_REACH, band)
+				- mean(Math.max(0, i - HITS_REACH), i, band))));
 }
 
-/* for every bar, how loud each band is and how much it gains in hits */
-function measure(
-	s: t_sections_ask, bars: number): { sound: number[][]; hits: number[][] }
+/* against this song's usual: a cut must earn its place in it */
+function against_usual(v: readonly number[]): number[]
 {
-	const size = 2 ** Math.round(Math.log2(s.rate * WINDOW_S));
-	const tables = fft_tables(size), hop = size / 2;
-	const re = new Float64Array(size), im = new Float64Array(size);
-	const hann = re.map((_, k) =>
-		0.5 - 0.5 * Math.cos((2 * Math.PI * k) / size));
-	const band_of = Array.from({ length: size / 2 + 1 }, (_, k) =>
-		Math.floor((BANDS * Math.log((k * s.rate) / size / LOW_HZ))
-			/ Math.log(HIGH_HZ / LOW_HZ)));
-	const empty = (): number[][] =>
-		Array.from({ length: bars }, () => new Array<number>(BANDS).fill(0));
-	const sound = empty(), hits = empty();
-	const frames = new Array<number>(bars).fill(0);
-	let before = new Array<number>(BANDS).fill(0);
+	const rest = v.slice(1), usual = sections_mean(rest);
+	const wide = Math.sqrt(sections_mean(rest.map((x) => (x - usual) ** 2)));
 
-	for (let at = 0; at + size <= s.mono.length; at += hop)
-	{
-		const bar = Math.floor(
-			timing_bar_of_sample(s.timing, s.rate, at + hop));
-
-		if (bar < 0 || bar >= bars)
-			continue;
-		/* 1. one window's spectrum */
-		for (let k = 0; k < size; k++)
-			re[tables.rev[k]] = s.mono[at + k] * hann[k];
-		im.fill(0);
-		fft_run(tables, re, im);
-		/* 2. its bands, added to its bar */
-		const now = new Array<number>(BANDS).fill(0);
-
-		band_of.forEach((band, k) =>
-		{
-			if (band >= 0 && band < BANDS)
-				now[band] += re[k] * re[k] + im[k] * im[k];
-		});
-		now.forEach((power, band) =>
-		{
-			now[band] = Math.log10(power + FLOOR);
-			sound[bar][band] += now[band];
-			hits[bar][band] += Math.max(0, now[band] - before[band]);
-		});
-		before = now;
-		frames[bar]++;
-	}
-	/* 3. a bar's mean */
-	for (const all of [sound, hits])
-		all.forEach((bar, i) => bar.forEach((v, band) =>
-		{
-			bar[band] = v / Math.max(1, frames[i]);
-		}));
-	return { sound, hits };
-}
-
-function mean(v: readonly number[]): number
-{
-	return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
-}
-
-function spread(v: readonly number[]): number
-{
-	const m = mean(v);
-
-	return Math.sqrt(mean(v.map((x) => (x - m) ** 2)));
-}
-
-/* how much the `reach` bars after each bar's start differ from those before,
- * against how much the song's bars differ at all */
-function change(rows: readonly number[][], reach: number): number[]
-{
-	const band = (from: number, to: number, b: number): number =>
-		mean(rows.slice(from, to).map((r) => r[b]));
-	const bands = rows[0].map((_, b) => b);
-	const usual = mean(bands.map((b) => spread(rows.map((r) => r[b]))));
-
-	return rows.map((_, i) => i === 0 ? 0 : Math.sqrt(mean(bands.map((b) =>
-		(band(i, i + reach, b) - band(Math.max(0, i - reach), i, b)) ** 2)))
-		/ (usual + 1e-6));
+	return v.map((x) => wide < NOTHING ? 0 : (x - usual) / wide);
 }
 
 /* the cuts with the most change for the least cost, by the best way to every
@@ -183,23 +103,29 @@ function best_cuts(gain: readonly number[]): number[]
 /* `all_bars`: how many the song has */
 export function sections_find(s: t_sections_ask, all_bars: number): number[]
 {
-	const bars = heard_bars(s, all_bars);
+	const bars = sections_heard(s, all_bars);
 
-	/* 1. the change at every bar */
-	const { sound, hits } = measure(s, bars);
-	const raw = new Array<number>(bars).fill(0);
-
-	for (const reach of REACHES)
+	if (bars === 0)
+		return [0];
+	/* 1. which bars are alike: by their tone, and by their notes too */
+	const { tone, notes, hits } = sections_measure(s, bars);
+	const middle = [...notes.flat()].sort((a, b) => a - b)[notes.length * 6];
+	const by_tone = sections_alike(tone);
+	const by_notes = sections_alike(notes.map((row) =>
 	{
-		const a = change(sound, reach), b = change(hits, reach);
+		const loud = row.map((v) => Math.log1p(v / (middle + 1e-9)));
+		const usual = sections_mean(loud);
 
-		raw.forEach((_, i) =>
-		{
-			raw[i] += SOUND_SAYS * a[i] + b[i];
-		});
-	}
-	/* 2. against this song's usual, so that a cut must earn its place */
-	const usual = mean(raw.slice(1)), wide = spread(raw.slice(1));
+		return loud.map((v) => v - usual);
+	}));
+	const by_both = by_tone.map((row, a) =>
+		row.map((v, b) => (v + by_notes[a][b]) / 2));
+	/* 2. the clues, each worth the same */
+	const clues = [
+		...TONE_REACHES.map((reach) => sections_contrast(by_tone, reach)),
+		hits_change(hits, bars), sections_repeats(by_both),
+	].map(against_usual);
 
-	return best_cuts(raw.map((v) => (v - usual) / (wide + 1e-9)));
+	return best_cuts(against_usual(clues[0].map((_, i) =>
+		sections_mean(clues.map((clue) => clue[i])))));
 }

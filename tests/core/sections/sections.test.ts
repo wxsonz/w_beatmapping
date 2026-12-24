@@ -71,6 +71,31 @@ test("B4 found: where the song changes, not every 8", () =>
 	assert.deepEqual(sections_find({ mono: flat, rate, timing }, 1), [0]);
 });
 
+/* bars at 120 BPM, all as loud: a tune of 8 notes a bar for each letter */
+function tune_song(bars: string, rate: number): Float32Array
+{
+	const slot = rate / 4;
+
+	return Float32Array.from({ length: bars.length * 8 * slot }, (_, i) =>
+	{
+		const at = Math.floor(i / slot), tune = bars.charCodeAt(at >> 3);
+		const hz = 220 * 2 ** (((tune * 5 + (at & 7) * tune) % 12) / 12);
+
+		return 0.5 * Math.sin((2 * Math.PI * hz * i) / rate)
+			* Math.exp((-3 * (i % slot)) / slot);
+	});
+}
+
+test("B4 found: where another tune starts, as loud as the last", () =>
+{
+	const rate = 22050, timing = { offset: 0, bpm: 120 };
+	const bars = "AAAAAAAA" + "CC" + "BBBBBBBB" + "AAAAAAAA" + "DDDDDD";
+
+	assert.deepEqual(sections_find(
+		{ mono: tune_song(bars, rate), rate, timing }, bars.length),
+	[0, 8, 10, 18, 26]);
+});
+
 test("B5 jumps go to the next start, or back past the one just begun", () =>
 {
 	const cuts = [0, 8, 16];

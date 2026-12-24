@@ -1,6 +1,6 @@
 # 009 Finding sections: where the sound changes, no names
 
-Status: accepted
+Status: its measure is replaced by 018; no names still holds
 Date: 2026-12-24
 
 ## Context

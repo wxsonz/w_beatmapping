@@ -17,9 +17,9 @@ Cut a song into sections, on its bars.
 - **B1** When nobody cut the song, then every section has the same length, and the last is what is left.
 - **B2** When a bar is toggled, then a cut appears there, or goes if there was one. The first section's start always stays.
 - **B3** When a cut is moved, then it stays at least one bar from its neighbours: no section vanishes or swaps places.
-- **B4** When a song is searched, then it is cut where its sound changes, mostly into 8 bars; a short break can be one of its own, the last section is never under 3 bars. A song that never changes is cut every 8. The fade and the silence at its end belong to its last section.
+- **B4** When a song is searched, then it is cut where its tone, its hits or what it repeats changes, also when it stays as loud, mostly into 8 bars; a break of 2 can be one of its own, the last section is never under 3 bars. A song that never changes is cut every 8. The fade and the silence at its end belong to its last section.
 - **B5** When jumping back from within half a bar of a section's start, then it goes to the one before.
 
 ## Limits of this contract
-- Not promised: the cuts a person would make. On charted songs the search finds under half of the chorus marks (decisions/009).
+- Not promised: the cuts a person would make. On charted songs the search finds 6 of 10 chorus marks (decisions/018).
 - **B9** `sections_aim`: the scissors aim at the nearest bar without a cut, the tape at the nearest cut however far, never at bar 1 or past the end; `listen` aims at nothing.
