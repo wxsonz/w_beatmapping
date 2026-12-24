@@ -6,7 +6,7 @@ import { GAME_IDS, GAMES } from "../../../core/games/index.ts";
 import type { t_game } from "../../../shared/index.ts";
 import { cdp_call, cdp_drag, cdp_eval } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { open_song, use_browser } from "./song_page.ts";
+import { open_song, still, use_browser } from "./song_page.ts";
 
 use_browser();
 
@@ -19,8 +19,9 @@ function press(page: t_page, what: string): Promise<unknown>
 
 function type_key(page: t_page, code: string, more = "{}"): Promise<unknown>
 {
-	return cdp_eval(page, `document.body.dispatchEvent(new KeyboardEvent(
-		"keydown", { code: "${code}", bubbles: true, ...${more} }))`);
+	return cdp_eval(page, `["keydown", "keyup"].forEach((type) =>
+		document.body.dispatchEvent(new KeyboardEvent(
+			type, { code: "${code}", bubbles: true, ...${more} })))`);
 }
 
 function notes(page: t_page): Promise<number>
@@ -47,7 +48,7 @@ async function open_game(game: t_game): Promise<t_page>
 	await press(page, "#next");
 	await press(page, `[data-game=${game}]`);
 	await press(page, "#next");
-	await new Promise((r) => setTimeout(r, 400));
+	await still(page);
 	return page;
 }
 
@@ -85,7 +86,11 @@ test("every game: a drag on its stage writes with every tool", async () =>
 
 			await press(page, `#pen_tools [value=${tool}]`);
 			await cdp_drag(page, at(x, 0.5), at(x, 0.3));
-			assert.equal(await notes(page), 1, `${game} ${tool}`);
+			/* a short one is painted along the way, a long one is dragged */
+			const count = await notes(page), { is_long } =
+				GAMES[game].kinds.find((k) => k.tool === tool)!;
+
+			assert.ok(is_long ? count === 1 : count >= 1, `${game} ${tool}`);
 			assert.notEqual(await picture(page), empty, `${game} ${tool}`);
 			await press(page, "#undo");
 			assert.equal(await notes(page), 0, `${game} ${tool} undone`);
@@ -103,10 +108,12 @@ test("by keyboard alone: written, moved, copied, deleted, and said", async () =>
 	await type_key(page, "Home");
 	await type_key(page, "Digit2");
 	assert.equal(await says(page), "tap on column 2 written at bar 1, beat 1");
-	await type_key(page, "ArrowRight");
-	assert.equal(await says(page), "bar 1, beat 1 and 1/4");
+	/* let go, the playhead is one step on */
 	await type_key(page, "Enter");
+	assert.equal(await says(page),
+		"tap on column 2 written at bar 1, beat 1 and 1/4");
 	assert.equal(await notes(page), 2);
+	await type_key(page, "ArrowLeft");
 	/* 2. selected, the fields say where it is, and move it */
 	await type_key(page, "Enter", shift);
 	assert.deepEqual([await field(page, "bar"), await field(page, "beat")],
@@ -166,12 +173,11 @@ test("a box around notes selects them, and only while it is drawn", async () =>
 
 	await type_key(page, "Home");
 	await type_key(page, "Digit1");
-	await type_key(page, "ArrowRight");
 	await type_key(page, "Digit4");
 	await press(page, "[value=pick]");
 	const hidden = `document.getElementById("band").hidden`;
 
-	await cdp_drag(page, [left + 220, top + 24], [left + 84, top + 110],
+	await cdp_drag(page, [left + 240, top + 24], [left + 90, top + 110],
 		async () => assert.equal(await cdp_eval(page, hidden), false));
 	assert.equal(await cdp_eval(page, hidden), true);
 	assert.equal(await cdp_eval(page,
@@ -193,7 +199,6 @@ test("a branch: each way is written on its own, by the panel and the keys",
 	/* 2. W goes on to the normal way: one more there is only there */
 	await type_key(page, "KeyW");
 	assert.equal(await says(page), "the normal way is shown");
-	await type_key(page, "ArrowRight");
 	await type_key(page, "Enter");
 	assert.equal(await notes(page), 2);
 	await type_key(page, "KeyW");
@@ -223,7 +228,7 @@ test("another game with the pointer on the board: the old note is gone",
 	await press(page, "#back");
 	await press(page, "[data-game=catch]");
 	await press(page, "#next");
-	await new Promise((r) => setTimeout(r, 400));
+	await still(page);
 	assert.equal(await cdp_eval(page, "document.body.dataset.page"), "notes");
 	const [x, y] = await cdp_eval<number[]>(page, `(() => {
 		const r = document.getElementById("board").getBoundingClientRect();

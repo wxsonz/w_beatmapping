@@ -202,6 +202,31 @@ export function timing_set_meter(
 	return { ...t, meters: [...others, ...one].sort((a, b) => a.bar - b.bar) };
 }
 
+/* the places like one place: the same part of every `every` ticks of a bar,
+ * in each bar that starts in from..to (`to` not included). `every` 0: once a
+ * bar */
+export function timing_places(t: t_timing, tick: number, every: number,
+	room: { readonly from: number; readonly to: number }): number[]
+{
+	/* 1. how far into its bar, and into its part of it */
+	const own = Math.floor(timing_bar_of(t, tick) + 1e-9);
+	const into = tick - timing_bar_tick(t, own);
+	const first = every > 0 ? into % every : into, out: number[] = [];
+
+	/* 2. the same in all of them */
+	for (let bar = Math.max(0, Math.floor(timing_bar_of(t, room.from) + 1e-9));
+		timing_bar_tick(t, bar) < room.to; bar++)
+	{
+		const start = timing_bar_tick(t, bar);
+		const end = Math.min(room.to, timing_bar_tick(t, bar + 1));
+
+		for (let at = start + first; at < end; at += every || Infinity)
+			if (at >= room.from)
+				out.push(at);
+	}
+	return out;
+}
+
 function part_name(part: number): string
 {
 	const den = [2, 3, 4, 6, 8, 12, 16, 24, 48].find((d) =>

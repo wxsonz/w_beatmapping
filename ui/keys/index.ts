@@ -35,6 +35,14 @@ export function keys_name(k: Pick<t_key, "code" | "ctrl" | "shift">): string
 		name].filter((x) => x !== "").join("+");
 }
 
+/* the focus is where text is typed or chosen */
+export function keys_is_typing(on: EventTarget | null): boolean
+{
+	return on instanceof HTMLInputElement && on.type !== "range"
+		&& on.type !== "checkbox" || on instanceof HTMLTextAreaElement
+		|| on instanceof HTMLSelectElement;
+}
+
 /* the key's row, null when it is none of ours. Not while something is typed,
  * and a key that presses a button does that */
 export function keys_find(table: readonly t_key[], e: KeyboardEvent,
@@ -42,15 +50,12 @@ export function keys_find(table: readonly t_key[], e: KeyboardEvent,
 {
 	/* 1. what has the focus comes first */
 	const on = e.target;
-	const is_typing = on instanceof HTMLInputElement && on.type !== "range"
-		&& on.type !== "checkbox" || on instanceof HTMLTextAreaElement
-		|| on instanceof HTMLSelectElement;
 	const is_pressing = on instanceof HTMLButtonElement
 		&& (e.code === "Enter" || e.code === "Space");
 	const is_sliding = on instanceof HTMLInputElement && on.type === "range"
 		&& e.code.startsWith("Arrow");
 
-	if (is_typing || is_pressing || is_sliding || e.altKey)
+	if (keys_is_typing(on) || is_pressing || is_sliding || e.altKey)
 		return null;
 	/* 2. the first row that fits */
 	return table.find((k) => k.code === e.code

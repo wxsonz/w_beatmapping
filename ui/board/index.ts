@@ -18,7 +18,8 @@ import type { t_note_stamps } from "../note/index.ts";
 import type { t_look } from "../track/index.ts";
 import
 {
-	board_glow_create, board_outline, board_tile_draw, board_tile_ghost,
+	board_glow_create, board_head_draw, board_outline, board_tile_draw,
+	board_tile_ghost,
 } from "./board_draw.ts";
 import type
 {
@@ -26,18 +27,18 @@ import type
 } from "./board_draw.ts";
 import
 {
-	BOARD_EMPTY, board_note_at, board_notes_in, board_note_r, board_share_at,
-	board_written,
+	BOARD_EMPTY, board_flat, board_note_at, board_note_r, board_notes_in,
+	board_share_at, board_written,
 } from "./board_notes.ts";
 import type { t_part, t_written } from "./board_notes.ts";
 import
 {
-	ZOOM_NONE, board_is_box, board_layout, board_line_at, board_line_of,
-	board_zoom,
+	ZOOM_NONE, board_head_at, board_is_box, board_layout, board_line_at,
+	board_line_of, board_lines_crossed, board_zoom,
 } from "./board_layout.ts";
 import type
 {
-	t_arrangement, t_layout, t_line, t_rect, t_tile, t_zoom,
+	t_arrangement, t_layout, t_line, t_place, t_rect, t_tile, t_zoom,
 } from "./board_layout.ts";
 import { board_kept_create } from "./board_kept.ts";
 import type { t_kept, t_strip } from "./board_kept.ts";
@@ -83,8 +84,10 @@ type t_held =
 	/* px of the screen in one px of the page */
 	ratio: number;
 	head: number;
-	/* the section the playhead is in; -1: none */
+	/* the section the playhead is in, and the one whose head the pointer is
+	 * on; -1: none */
 	plays: number;
+	over: number;
 	is_held: boolean;
 	frame: number;
 };
@@ -95,6 +98,12 @@ export type t_board_calls =
 	readonly press: (spot: t_spot, is_right: boolean) => void;
 	readonly drag: (spot: t_spot) => void;
 	readonly release: () => void;
+	/* what is held goes over places, not to one */
+	readonly is_stroke: () => boolean;
+	/* what a click on a section's head does, in a word */
+	readonly head_says: () => string;
+	/* the wheel with Alt: a finer or a coarser grid */
+	readonly snap: (by: 1 | -1) => void;
 	/* any other hand */
 	readonly click: (spot: t_spot) => void;
 	readonly point: (spot: t_spot | null) => void;
@@ -265,6 +274,11 @@ function paint(canvas: HTMLCanvasElement, h: t_held, calls: t_board_calls,
 		for (const { tile, s } of tiles)
 			board_tile_ghost(g, tile, s, look);
 	g.translate(-h.left, -h.top);
+	const over = h.layout.tiles[h.over];
+
+	if (over)
+		board_head_draw(g, over, { index: h.over, says: calls.head_says() },
+			look);
 	if (h.mark)
 		board_mark_draw(g, h.layout, h.mark, look);
 	draw_head(g, h, look);
@@ -294,18 +308,34 @@ function rows_of(h: t_held): number
 	return chart ? games_rows(chart.game, chart.keys) : 1;
 }
 
-/* where in the song a point of the window is, null beside the bars */
+/* where in the song a point of the window is, null beside the bars. While
+ * notes are written a section's head stands for all of it */
 function spot_at(h: t_held, x: number, y: number): t_spot | null
 {
-	/* 1. the line there, and how far along it */
-	const place = h.layout && board_line_at(h.layout, x + h.left, y + h.top);
-
-	if (!h.layout || !place)
+	if (!h.layout)
 		return null;
-	const { line } = place, tile = h.layout.tiles[place.tile];
-	const share = (at: number): number => Math.min(1, Math.max(0, at));
-	const part = share((x + h.left - tile.x - line.x) / line.w);
-	const down = share((y + h.top - tile.y - line.y) / line.h);
+	const at = { x: x + h.left, y: y + h.top };
+	const over = h.written.snap > 0 ? board_head_at(h.layout, at.x, at.y) : -1;
+	const tile = h.layout.tiles[over];
+	const place = tile ? { tile: over, line: tile.lines[0] }
+		: board_line_at(h.layout, at.x, at.y);
+
+	if (!place)
+		return null;
+	return { ...spot_on(h, place, at), ...tile ? { hit: null, section: {
+		from: timing_bar_tick(h.timing, tile.bar),
+		to: timing_bar_tick(h.timing, tile.bar + tile.bars) } } : {} };
+}
+
+/* a point of the board, on one of its lines */
+function spot_on(h: t_held, place: t_place,
+	at: { readonly x: number; readonly y: number }): t_spot
+{
+	/* 1. how far along the line */
+	const { line } = place, tile = h.layout!.tiles[place.tile];
+	const share = (n: number): number => Math.min(1, Math.max(0, n));
+	const part = share((at.x - tile.x - line.x) / line.w);
+	const down = share((at.y - tile.y - line.y) / line.h);
 	const bar = line.bar + line.bars * part, { chart } = h.written;
 	const tick = timing_bar_tick(h.timing, bar);
 	const long = timing_bar_tick(h.timing, Math.floor(bar) + 1)
@@ -317,8 +347,13 @@ function spot_at(h: t_held, x: number, y: number): t_spot | null
 		bar: line.bar + (board_is_box(line) ? down : line.bars * part),
 	};
 
+	/* over or under a row of notes a box can be started */
+	const aside = Math.abs(down * line.h - board_flat(line))
+		> board_note_r(line, h.written) + REACH_PX;
+
 	if (!chart || (rows_of(h) === 1 && chart.game !== "catch"))
-		return base;
+		return h.hand.cursor === "pick" && aside
+			? { ...base, hit: null } : base;
 	/* 3. with lanes, the height says which */
 	const row = board_share_at(line, share(down));
 
@@ -362,7 +397,7 @@ export function board_create(
 		kind: "rows", layout: null, zoom: ZOOM_NONE, waves: new Map(),
 		written: BOARD_EMPTY, mark: null,
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
-		ratio: 1, head: 0, plays: -1, is_held: false, frame: 0,
+		ratio: 1, head: 0, plays: -1, over: -1, is_held: false, frame: 0,
 	};
 	const tools: t_tools = { glow: board_glow_create(calls.look),
 		stamps: note_stamps_create(calls.look, () => h.ratio),
@@ -388,6 +423,7 @@ export function board_create(
 		const room = { w: canvas.clientWidth, h: canvas.clientHeight };
 
 		h.layout = null;
+		h.over = -1;
 		tools.kept.forget();
 		h.waves.clear();
 		if (song && cuts && room.w > 0 && room.h > 0)
@@ -464,7 +500,22 @@ export function board_create(
 			? move_to(h.left + px, h.top) : move_to(h.left, h.top + px),
 		zoom: zoom_to,
 		press: calls.press, drag: calls.drag, release: calls.release,
-		click: calls.click, point: calls.point,
+		click: calls.click, snap: calls.snap, is_stroke: calls.is_stroke,
+		room: () => ({ w: canvas.clientWidth, h: canvas.clientHeight }),
+		trail: (a, b) => h.layout ? board_lines_crossed(h.layout, a, b).map(
+			({ tile, line, from, to }) => [spot_on(h, { tile, line }, from),
+				spot_on(h, { tile, line }, to)] as const) : [],
+		point: (spot) =>
+		{
+			const place = spot?.section && h.layout && board_line_of(h.layout,
+				timing_bar_of(h.timing, spot.section.from) + 1e-9);
+			const over = place ? place.tile : -1;
+
+			calls.point(spot);
+			if (over !== h.over)
+				redraw();
+			h.over = over;
+		},
 		hold: (is_held) =>
 		{
 			h.is_held = is_held;
@@ -480,7 +531,7 @@ export function board_create(
 		open: (song, peaks) =>
 		{
 			Object.assign(h, { song, peaks, cuts: null, layout: null,
-				moves: [], left: 0, top: 0, head: 0, plays: -1,
+				moves: [], left: 0, top: 0, head: 0, plays: -1, over: -1,
 				zoom: ZOOM_NONE, mark: null });
 			redraw();
 		},

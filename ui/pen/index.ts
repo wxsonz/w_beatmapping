@@ -1,37 +1,61 @@
 // What the tools of the notes page do: turns presses and drags on any picture
-// into notes. It asks for changes, the session makes them.
-import { GAMES, games_tool } from "../../core/games/index.ts";
+// into notes, a tool on each button of the mouse. It asks for changes, the
+// session makes them.
+import { GAMES, games_tool_at } from "../../core/games/index.ts";
 import
 {
-	notes_flip, notes_near, notes_put, notes_snap,
+	notes_flip, notes_put, notes_snap,
 } from "../../core/notes/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
-import type { t_chart, t_note, t_spot } from "../../shared/index.ts";
+import type
+{
+	t_chart, t_game, t_note, t_spot,
+} from "../../shared/index.ts";
+import { pen_fill, pen_inside } from "./pen_fill.ts";
+import
+{
+	pen_hold_long, pen_hold_pick, pen_is_shaking, pen_there,
+} from "./pen_hold.ts";
+import type { t_held } from "./pen_hold.ts";
 import { pen_drag, pen_end, pen_new } from "./pen_make.ts";
 import type { t_making } from "./pen_make.ts";
 import { pen_between, pen_by, pen_move, pen_paste } from "./pen_pick.ts";
 import type { t_by } from "./pen_pick.ts";
 import
 {
-	pen_point_add, pen_point_at, pen_point_drop, pen_point_move,
+	pen_point_at, pen_point_drop, pen_point_move,
 } from "./pen_points.ts";
+import
+{
+	pen_cells, pen_fresh, pen_is_same, pen_news, pen_over, pen_runs,
+	pen_under,
+} from "./pen_stroke.ts";
 
 export { pen_tail, pen_tail_panel, pen_timed } from "./pen_make.ts";
 export type { t_by } from "./pen_pick.ts";
 
+/* what one click writes: a note, or the same place in all of a section or
+ * the song */
+export type t_fill = "one" | "section" | "song";
 export type t_pen =
 {
 	/* "listen", "pick", "erase", or one of the game's: core/games */
 	readonly tool: string;
+	/* the tool on the right button, while the left one writes */
+	readonly right: string;
 	/* the switches new notes get, bits */
 	readonly marks: number;
 	/* parts of a beat it writes on */
 	readonly snap: number;
 	/* for the next balloon */
 	readonly hits: number;
+	readonly fill: t_fill;
+	/* a fill has a note every so many ticks; 0: once a bar */
+	readonly every: number;
 };
-/* the note a press would make, or take away */
-export type t_ghost = { readonly note: t_note; readonly is_erase: boolean };
+/* the note a press would make, or take away; a fill's others with it */
+export type t_ghost = { readonly note: t_note; readonly is_erase: boolean;
+	readonly more?: readonly t_note[] };
 
 export type t_pen_calls =
 {
@@ -41,23 +65,30 @@ export type t_pen_calls =
 	readonly set_notes: (notes: readonly t_note[], what?: string) => void;
 	/* the last tick a note can be on */
 	readonly last: () => number;
+	/* the places like one place, in its section or the song */
+	readonly places: (tick: number, fill: "section" | "song",
+		every: number) => readonly number[];
 	/* a note was written: it is heard */
 	readonly wrote: (note: t_note) => void;
+	/* many were written or taken away with one press */
+	readonly filled: (count: number, is_erase: boolean) => void;
 	/* other notes are picked now */
 	readonly picked: () => void;
 };
+
+/* a note written without a pointer; `to`: a long one ends there */
+export type t_write = { readonly tick: number; readonly lane: number;
+	readonly tool: string; readonly is_more?: boolean; readonly to?: number };
 
 export type t_pen_owner =
 {
 	readonly now: () => t_pen;
 	readonly set: (change: Partial<t_pen>) => void;
 	readonly ghost: (spot: t_spot | null) => t_ghost | null;
-	/* `is_right`: the other button, it always erases */
 	readonly press: (spot: t_spot, is_right: boolean) => void;
 	readonly drag: (spot: t_spot) => void;
 	readonly release: () => void;
-	/* a note with the tool in hand, without a pointer */
-	readonly write: (tick: number, lane: number) => t_note | null;
+	readonly write: (one: t_write) => t_note | null;
 	readonly picked: () => readonly t_note[];
 	readonly pick: (notes: readonly t_note[]) => void;
 	/* the picked ones, each changed */
@@ -70,145 +101,68 @@ export type t_pen_owner =
 	readonly paste: (tick: number) => number;
 	/* a drag over an empty place is going on */
 	readonly is_band: () => boolean;
+	/* a drag that goes over places, not to one, is going on */
+	readonly is_stroke: () => boolean;
 };
-
-/* what is held: a new note, a point or the end of one, picked notes, an
- * empty place, or the eraser */
-type t_held =
-	| { readonly how: "new" | "end"; readonly note: t_note;
-		readonly others: readonly t_note[] }
-	| { readonly how: "point"; readonly note: t_note; readonly i: number;
-		readonly others: readonly t_note[] }
-	| { readonly how: "move"; readonly notes: readonly t_note[];
-		readonly others: readonly t_note[] }
-	| { readonly how: "band"; readonly before: readonly t_note[] }
-	| { readonly how: "erase" };
 
 type t_desk =
 {
 	pen: t_pen;
 	held: t_held | null;
 	from: t_spot | null;
+	/* where the pointer was before the last drag */
+	last: t_spot | null;
 	/* the pointer went further than a hand shakes */
 	is_moved: boolean;
+	/* what is held was taken with the picking tool: it stays picked */
+	is_pick: boolean;
 	picked: ReadonlySet<t_note>;
 	clip: readonly t_note[];
+	/* what a click here would do, kept while the pointer stays in place */
+	seen: { readonly key: string; readonly chart: t_chart;
+		readonly ghost: t_ghost | null } | null;
 };
 
-/* the note under the pointer: what the picture says, else by its tick */
-function under(chart: t_chart, spot: t_spot): t_note | null
+/* the tool on a button. With a tool that does not write on the left one, the
+ * right one erases; two buttons never have the same */
+export function pen_tool(
+	{ tool, right }: t_pen, game: t_game, is_right: boolean): string
 {
-	return spot.hit !== undefined ? spot.hit
-		: notes_near(chart.notes, spot);
+	const { kinds } = GAMES[game];
+
+	if (!is_right)
+		return tool;
+	if (tool === "pick" || tool === "erase")
+		return "erase";
+	if (right !== tool)
+		return right;
+	return kinds[0].tool === tool ? GAMES[game].right : kinds[0].tool;
 }
 
-function making(chart: t_chart, pen: t_pen, last: number): t_making | null
+function making(chart: t_chart, pen: t_pen, last: number,
+	spot?: Pick<t_spot, "lane" | "is_more">): t_making | null
 {
-	const kind = games_tool(chart.game, pen.tool);
-	const known = GAMES[chart.game].marks.reduce((all, m) => all | m.bit, 0);
+	/* 1. Shift is the other of what the first switch says */
+	const kind = games_tool_at(chart.game, pen.tool, spot?.lane);
+	const { marks } = GAMES[chart.game];
+	const known = marks.reduce((all, m) => all | m.bit, 0) & pen.marks;
+	const turned = spot?.is_more && kind && !kind.is_long
+		? marks[0]?.bit ?? 0 : 0;
 
 	return kind && { chart, kind, last, step: BEAT_TICKS / pen.snap,
-		marks: pen.marks & known, hits: pen.hits };
-}
-
-/* a note this tool may take hold of: a short one for a short, a long one
- * only for its own kind */
-function is_ours(m: t_making, note: t_note): boolean
-{
-	const has = (kind: string): boolean => GAMES[m.chart.game].kinds
-		.some((k) => k.kind === kind && k.is_long);
-
-	return note.kind === m.kind.kind
-		|| (!has(note.kind) && !m.kind.is_long);
-}
-
-/* what a press with a writing tool takes hold of */
-function hold_writing(
-	m: t_making, spot: t_spot): Extract<t_held, { note: t_note }>
-{
-	/* 1. nothing of its kind there: a new one */
-	const { chart } = m, near = under(chart, spot);
-	const old = near && is_ours(m, near) ? near : null;
-	const others = chart.notes.filter((n) => n !== old);
-
-	if (!old)
-		return { how: "new", others, note: pen_new(m, spot) };
-	/* 2. a short one becomes the tool's kind and goes along */
-	if (!m.kind.is_long)
-		return { how: "new", others, note: { ...pen_new(m, spot),
-			at: old.at, to: old.at, lane: old.lane,
-			path: old.path.length > 0 ? old.path : [] } };
-	/* 3. a long one is held by a point, a new one between two, or its end */
-	const i = pen_point_at(old, spot);
-	const more = i < 0 || spot.is_more ? pen_point_add(m, old, spot) : null;
-
-	if (more)
-		return { how: "point", others, ...more };
-	return i >= 0 ? { how: "point", others, note: old, i }
-		: { how: spot.is_now ? "new" : "end", others,
-			note: old.kind === "balloon" ? { ...old, hits: m.hits }
-				: { ...old, marks: m.marks } };
-}
-
-/* what a press with the picking tool takes hold of */
-function hold_picking(h: t_desk, chart: t_chart, spot: t_spot): t_held
-{
-	const near = under(chart, spot);
-	const rest = (notes: readonly t_note[]): t_note[] =>
-	{
-		const gone = new Set(notes);
-
-		return chart.notes.filter((n) => !gone.has(n));
-	};
-
-	/* 1. an empty place: what is dragged over is picked */
-	if (!near)
-	{
-		h.picked = spot.is_more ? h.picked : new Set();
-		return { how: "band", before: [...h.picked] };
-	}
-	/* 2. a point or the end of one that is picked already */
-	const i = h.picked.has(near) ? pen_point_at(near, spot) : -1;
-
-	if (i >= 0)
-		return { how: "point", note: near, i, others: rest([near]) };
-	if (!spot.is_now && near.to > near.at
-		&& Math.abs(near.to - spot.tick) < spot.reach / 1.5
-		&& Math.abs(near.to - spot.tick) < Math.abs(near.at - spot.tick))
-	{
-		h.picked = new Set([near]);
-		return { how: "end", note: near, others: rest([near]) };
-	}
-	/* 3. it, with the others if it is one of them */
-	if (spot.is_more)
-		h.picked = h.picked.has(near)
-			? new Set([...h.picked].filter((n) => n !== near))
-			: new Set([...h.picked, near]);
-	else if (!h.picked.has(near))
-		h.picked = new Set([near]);
-	const notes = chart.notes.filter((n) => h.picked.has(n));
-
-	return { how: "move", notes, others: rest(notes) };
-}
-
-/* a hand that only shook moves nothing */
-function is_shaking(from: t_spot, to: t_spot): boolean
-{
-	return Math.abs(to.tick - from.tick) <= from.reach / 3
-		&& to.lane === from.lane
-		&& Math.hypot((to.x ?? 0) - (from.x ?? 0),
-			(to.y ?? 0) - (from.y ?? 0)) < 3;
+		marks: known ^ turned, hits: pen.hits };
 }
 
 export function pen_create(calls: t_pen_calls): t_pen_owner
 {
 	const h: t_desk = {
-		pen: { tool: "listen", marks: 0, snap: 4, hits: 5 }, held: null,
-		from: null, is_moved: false, picked: new Set(), clip: [],
+		pen: { tool: "listen", right: "", marks: 0, snap: 4, hits: 5,
+			fill: "one", every: BEAT_TICKS },
+		held: null, from: null, last: null, is_moved: false,
+		is_pick: false,
+		picked: new Set(), clip: [], seen: null,
 	};
 	const step = (): number => BEAT_TICKS / h.pen.snap;
-	const room = (chart: t_chart): t_making | null =>
-		making(chart, h.pen, calls.last());
 	/* 1. the picked ones that still are there */
 	const picked = (): readonly t_note[] => h.picked.size === 0 ? []
 		: calls.chart()?.notes.filter((n) => h.picked.has(n)) ?? [];
@@ -232,6 +186,13 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 		if (is_pick)
 			calls.picked();
 	};
+	const without = (chart: t_chart, notes: readonly t_note[]): void =>
+	{
+		const gone = new Set(notes);
+
+		if (gone.size > 0)
+			calls.set_notes(chart.notes.filter((n) => !gone.has(n)));
+	};
 	const replace = (what: string, to: readonly t_note[]): void =>
 	{
 		const was = new Set(picked());
@@ -240,25 +201,108 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 		put((calls.chart()?.notes ?? []).filter((n) => !was.has(n)), to, true,
 			what);
 	};
-	const erase = (chart: t_chart, spot: t_spot, is_right: boolean): boolean =>
+	/* 3. a note goes, or only the bend of it that is pointed at */
+	const take_off = (chart: t_chart, one: t_note, spot: t_spot): boolean =>
 	{
-		/* 3. the right button on a bend straightens it, else the note goes */
-		const one = under(chart, spot);
-		const less = one && is_right ? pen_point_drop({ chart, step: step(),
-			last: calls.last() }, one, pen_point_at(one, spot)) : null;
+		const less = pen_point_drop({ chart, step: step(),
+			last: calls.last() }, one, pen_point_at(one, spot));
 
-		if (one)
-			calls.set_notes(chart.notes.flatMap((n) =>
-				n !== one ? [n] : less ?? []));
+		calls.set_notes(chart.notes.flatMap((n) =>
+			n !== one ? [n] : less ?? []));
 		return less === null;
+	};
+	/* 4. one click for many */
+	const filled = (m: t_making, spot: t_spot): ReturnType<typeof pen_fill> =>
+	{
+		const fill = !spot.section && h.pen.fill === "song"
+			? "song" : "section";
+		const at = spot.section?.from ?? notes_snap(spot.tick, m.step, m.last);
+
+		return m.kind.is_long ? null : pen_fill(m,
+			{ ...spot, tick: at, hit: undefined },
+			calls.places(at, fill, h.pen.every));
+	};
+	const fill_now = (m: t_making, spot: t_spot): t_note | null =>
+	{
+		const all = filled(m, spot);
+
+		if (all?.is_erase)
+			without(m.chart, all.notes);
+		else if (all)
+			put(m.chart.notes, all.notes, false);
+		calls.filled(all?.notes.length ?? 0, all?.is_erase ?? false);
+		if (all && !all.is_erase)
+			calls.wrote(all.note);
+		return all?.note ?? null;
+	};
+	/* 5. a press with a tool that writes */
+	const hold_short = (m: t_making, spot: t_spot): t_held =>
+	{
+		const { chart } = m, old = pen_there(m, spot);
+		const is_same = old !== null && pen_is_same(m, old);
+		const others = chart.notes.filter((n) => n !== old);
+		const fresh = pen_new(m, spot);
+		const marks = old?.kind === fresh.kind ? old.marks : 0;
+		const note = old ? { ...fresh, at: old.at, to: old.at, path: old.path,
+			lane: old.lane, marks: fresh.marks | marks } : fresh;
+		/* what has a place on a field goes along with the pointer */
+		const is_placed = spot.is_now && note.path.length > 0;
+
+		if (is_same && !is_placed)
+			calls.set_notes(others);
+		else if (!is_same)
+		{
+			put(others, [note], false);
+			calls.wrote(note);
+		}
+		if (!is_placed)
+			return { how: "paint", m, is_erase: is_same };
+		return is_same ? { how: "new", others, m, note: old, old }
+			: { how: "new", others, m, note };
+	};
+	const hold_long = (m: t_making, spot: t_spot): t_held =>
+	{
+		const held = pen_hold_long(m, spot);
+
+		/* what a click may take away stays as it is until it is dragged */
+		if (!("old" in held) && (held.how === "new" || held.how === "end"
+			|| held.how === "point"))
+		{
+			put(held.others, [held.note], false);
+			calls.wrote(held.note);
+		}
+		return held;
+	};
+	/* 6. a stroke: what it went over since the last drag */
+	const paint = (chart: t_chart, held: Extract<t_held, { how: "paint" }>,
+		spot: t_spot): void =>
+	{
+		const m = { ...held.m, chart }, runs = pen_runs(h.last!, spot);
+
+		if (held.is_erase)
+		{
+			without(chart, runs.flatMap((run) => pen_over(chart, run))
+				.filter((n) => n.kind === m.kind.kind));
+			return;
+		}
+		const all = pen_fresh(m, pen_news(m, runs.flatMap((run) =>
+			pen_cells(m, run))));
+
+		if (all.length === 0)
+			return;
+		put(chart.notes, all, false);
+		calls.wrote(all[all.length - 1]);
 	};
 	const drag = (chart: t_chart, held: t_held, spot: t_spot): void =>
 	{
-		/* 4. each kind of hold, from how it was when it was taken */
+		/* 7. each kind of hold, from how it was when it was taken */
 		const m = { chart, step: step(), last: calls.last() };
 
 		if (held.how === "erase")
-			erase(chart, spot, false);
+			without(chart, pen_runs(h.last!, spot).flatMap((run) =>
+				pen_over(chart, run)));
+		else if (held.how === "paint")
+			paint(chart, held, spot);
 		else if (held.how === "band")
 			pick([...held.before,
 				...spot.inside ?? pen_between(chart, h.from!, spot)]);
@@ -267,12 +311,54 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 				pen_by(h.from!, spot, m.step), m.last), true);
 		else if (held.how === "point")
 			put(held.others, [pen_point_move(m, held.note, held.i, spot)],
-				h.pen.tool === "pick");
-		else if (held.how === "end")
-			put(held.others, [pen_end(m, held.note, spot)],
-				h.pen.tool === "pick");
+				h.is_pick);
+		else if (held.how === "end" || !held.m)
+			put(held.others, [pen_end(m, held.note, spot)], h.is_pick);
 		else
-			put(held.others, [pen_drag(room(chart)!, held.note, spot)], false);
+			put(held.others, [pen_drag({ ...held.m, chart }, held.note, spot)],
+				false);
+	};
+	/* 8. a press on what stands for a whole section */
+	const press_section = (chart: t_chart, tool: string, spot: t_spot,
+		section: { from: number; to: number }): void =>
+	{
+		const all = pen_inside(chart, section);
+
+		if (tool === "pick")
+			pick(spot.is_more ? [...h.picked, ...all] : all);
+		if (tool !== "erase")
+			return;
+		without(chart, all);
+		calls.filled(all.length, true);
+	};
+	/* 9. what a click there would do */
+	const look = (chart: t_chart, spot: t_spot): t_ghost | null =>
+	{
+		const near = spot.section ? null : pen_under(chart, spot);
+		const m = making(chart, h.pen, calls.last(), spot);
+
+		if (h.pen.tool === "erase" && near)
+			return { note: near, is_erase: true };
+		if (h.pen.tool === "erase" && spot.section)
+		{
+			const [note, ...more] = pen_inside(chart, spot.section);
+
+			return note ? { note, more, is_erase: true } : null;
+		}
+		if (!m)
+			return null;
+		if (spot.section || (h.pen.fill !== "one" && !m.kind.is_long))
+		{
+			const all = filled(m, spot);
+
+			return all && { note: all.note, is_erase: all.is_erase,
+				more: all.notes.filter((n) => n !== all.note) };
+		}
+		const old = m.kind.is_long ? near : pen_there(m, spot);
+
+		if (old && pen_is_same(m, old))
+			return m.kind.is_long ? null : { note: old, is_erase: true };
+		return { note: pen_new(m, spot), is_erase: false };
 	};
 
 	return {
@@ -280,50 +366,62 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 		set: (change) =>
 		{
 			h.pen = { ...h.pen, ...change };
+			h.seen = null;
 		},
 		ghost: (spot) =>
 		{
-			/* 5. what is held shows itself */
-			const chart = calls.chart(), m = chart && room(chart);
+			/* 10. what is held shows itself */
+			const chart = calls.chart();
 
 			if (!spot || h.held || !chart)
 				return null;
-			const near = under(chart, spot);
+			/* the same place in the same chart: the same answer */
+			const { hit, tick, lane, x, y, is_more, section } = spot;
+			const key = JSON.stringify([Math.round(tick / step()), lane, x, y,
+				is_more, section?.from, hit?.at, hit?.lane,
+				hit === undefined && h.pen.fill === "one" ? tick : ""]);
 
-			if (h.pen.tool === "erase")
-				return near && { note: near, is_erase: true };
-			return m && !(near && is_ours(m, near))
-				? { note: pen_new(m, spot), is_erase: false } : null;
+			if (h.seen?.key !== key || h.seen.chart !== chart)
+				h.seen = { key, chart, ghost: look(chart, spot) };
+			return h.seen.ghost;
 		},
 		press: (spot, is_right) =>
 		{
-			/* 6. the eraser */
+			/* 11. the tool on that button */
 			const chart = calls.chart();
 
 			calls.grab();
-			h.from = spot;
-			h.is_moved = false;
+			Object.assign(h, { from: spot, last: spot, is_moved: false,
+				held: null, seen: null });
 			if (!chart)
 				return;
-			if (is_right || h.pen.tool === "erase")
-			{
-				h.held = erase(chart, spot, is_right) ? { how: "erase" } : null;
-				return;
-			}
-			/* 7. what is there is picked, or a note is written */
-			const m = room(chart);
+			const tool = pen_tool(h.pen, chart.game, is_right);
+			const m = making(chart, { ...h.pen, tool }, calls.last(), spot);
 
-			if (!m)
+			h.is_pick = tool === "pick";
+			if (spot.section && !m)
+				press_section(chart, tool, spot, spot.section);
+			else if (tool === "erase")
 			{
-				h.held = hold_picking(h, chart, spot);
+				const one = pen_under(chart, spot);
+				const is_bend = one !== null && is_right
+					&& !take_off(chart, one, spot);
+
+				if (one && !is_right)
+					without(chart, [one]);
+				h.held = is_bend ? null : { how: "erase" };
+			}
+			else if (!m)
+			{
+				/* 12. what is there is picked, or a note is written */
+				Object.assign(h, pen_hold_pick(chart, spot, h.picked));
 				calls.picked();
-				return;
 			}
-			const held = hold_writing(m, spot);
-
-			h.held = held;
-			put(held.others, [held.note], false);
-			calls.wrote(held.note);
+			else if (spot.section || (h.pen.fill !== "one" && !m.kind.is_long))
+				fill_now(m, spot);
+			else
+				h.held = m.kind.is_long ? hold_long(m, spot)
+					: hold_short(m, spot);
 		},
 		drag: (spot) =>
 		{
@@ -331,25 +429,42 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 
 			if (!h.held || !h.from || !chart)
 				return;
-			h.is_moved ||= !is_shaking(h.from, spot);
+			h.is_moved ||= !pen_is_shaking(h.from, spot);
 			if (h.is_moved || h.held.how === "erase")
 				drag(chart, h.held, spot);
+			if (h.is_moved)
+				h.last = spot;
 		},
 		release: () =>
 		{
-			h.held = null;
-		},
-		write: (tick, lane) =>
-		{
-			const chart = calls.chart(), m = chart && room(chart);
-			const note = m && pen_new(m, { tick, lane, reach: 0, bar: 0 });
+			/* 13. a click on what is there already takes it away */
+			const { held, from, is_moved } = h, chart = calls.chart();
 
-			if (!chart || !note)
+			h.held = null;
+			if (held && "old" in held && held.old && !is_moved && chart
+				&& from && chart.notes.includes(held.old))
+				take_off(chart, held.old, from);
+		},
+		write: ({ tick, lane, tool, is_more, to }) =>
+		{
+			const chart = calls.chart(), spot = { tick, lane, is_more,
+				reach: 0, bar: 0 };
+			const m = chart
+				&& making(chart, { ...h.pen, tool }, calls.last(), spot);
+
+			if (!chart || !m)
 				return null;
 			calls.grab();
-			put(chart.notes, [note], false);
-			calls.wrote(note);
-			return note;
+			if (h.pen.fill !== "one" && !m.kind.is_long)
+				return fill_now(m, spot);
+			const note = pen_new(m, spot);
+			const long = to === undefined ? note
+				: pen_drag(m, note, { ...spot, tick: to });
+
+			put(chart.notes, [long], false);
+			if (to === undefined)
+				calls.wrote(long);
+			return long;
 		},
 		picked, pick,
 		change: (what, to) => replace(what, picked().map(to)),
@@ -390,5 +505,6 @@ export function pen_create(calls: t_pen_calls): t_pen_owner
 			return notes.length;
 		},
 		is_band: () => h.held?.how === "band",
+		is_stroke: () => h.held?.how === "paint" || h.held?.how === "erase",
 	};
 }

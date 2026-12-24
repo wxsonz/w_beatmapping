@@ -20,6 +20,8 @@ test("B14 kept while only the pointer's note is another", () =>
 {
 	assert.ok(board_is_kept(OF, { ...OF }));
 	assert.ok(board_is_kept(OF, with_written({ ghost: GHOST })));
+	assert.ok(board_is_kept(OF, with_written({
+		ghost: { ...GHOST, is_erase: true } })));
 	assert.ok(board_is_kept(OF, with_written({ picked: new Set() })));
 });
 
@@ -29,8 +31,7 @@ test("B14 drawn anew when anything in it is another", () =>
 		{ h: 8 }, { ratio: 2 }, { layout: { ...OF.layout } }])
 		assert.ok(!board_is_kept(OF, { ...OF, ...more }), String(more));
 	for (const more of [{ picked: new Set([NOTE]) }, { snap: 4 },
-		{ timing: { offset: 0, bpm: 120 } },
-		{ ghost: { ...GHOST, is_erase: true } }])
+		{ timing: { offset: 0, bpm: 120 } }])
 		assert.ok(!board_is_kept(OF, with_written(more)), String(more));
 });
 

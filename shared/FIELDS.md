@@ -30,6 +30,6 @@ One row per field more than one folder reads. Change the row with the field.
 | `t_branch`, `t_way`, `t_way_part` | object | tick | core/branches, core/files | core/files, core/project, ui/board, ui/stage, ui/panel | three ways through a stretch of a chart: `at`, `to`, `section` (tick, -1: none), `rule` (TJA's text), `ways` (notes and effects of each) |
 | `t_meta` | object | `preview` in samples, -1 = none | ui/session | core/files | the song's title, artist, creator, tags |
 | `t_effect` | `tick`, `speed`, `is_hot` | ticks, times | ui/session | core/files, stage | how fast notes come from here on, and kiai or go-go |
-| `t_spot` | object | ticks, bars; `x`, `y` osu! px; `row` 0..1 | stage, board | pen, writing, main | where the pointer is in the song, on the lanes or the field, what is under it (`hit`), and inside a box (`inside`) |
+| `t_spot` | object | ticks, bars; `x`, `y` osu! px; `row` 0..1 | stage, board | pen, writing, main | where the pointer is in the song, on the lanes or the field, what is under it (`hit`), inside a box (`inside`), the ways it went over the lines (`trail`), and the section whose head it is on (`section`, ticks) |
 | `t_point` | object | - | - | - | one point of `t_note.path` |
 | `t_hand` | object | - | main | track, board, stage | the picture's cursor, and whether a drag writes |

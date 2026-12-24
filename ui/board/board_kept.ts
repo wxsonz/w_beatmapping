@@ -26,20 +26,17 @@ export type t_kept =
 	readonly forget: () => void;
 };
 
-/* whether a picture of one is a picture of the other: the note a press would
- * write is drawn over it, the one an eraser would take is not */
+/* whether a picture of one is a picture of the other: what a press would do
+ * is drawn over it */
 export function board_is_kept(a: t_kept_of, b: t_kept_of): boolean
 {
-	const erased = ({ ghost }: t_written): unknown =>
-		(ghost?.is_erase ? ghost.note : null);
 	const same = (["layout", "left", "top", "plays", "w", "h",
 		"ratio"] as const).every((key) => a[key] === b[key]);
 
 	return same && (["chart", "timing", "snap"] as const)
 		.every((key) => a.written[key] === b.written[key])
 		&& a.written.picked.size === b.written.picked.size
-		&& [...a.written.picked].every((n) => b.written.picked.has(n))
-		&& erased(a.written) === erased(b.written);
+		&& [...a.written.picked].every((n) => b.written.picked.has(n));
 }
 
 /* only scrolled up or down, by whole px of the screen: the part that comes

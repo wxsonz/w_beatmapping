@@ -187,11 +187,16 @@ function draw(g: CanvasRenderingContext2D, s: t_scene): void
 	}
 	/* 3. what a press would do */
 	g.globalAlpha = GHOST;
-	if (s.ghost && !s.ghost.is_erase)
-		put(s.ghost.note);
-	else if (s.ghost)
-		draw_doomed(g, { x: x_of(s, p, s.ghost.note.at), y: s.h / 2,
-			r: NOTE_R * p.k * 0.62 }, look);
+	for (const note of s.ghost
+		? [s.ghost.note, ...s.ghost.more ?? []] : [])
+	{
+		const x = x_of(s, p, note.at);
+
+		if (!s.ghost?.is_erase)
+			put(note);
+		else if (x > 0 && x < s.w)
+			draw_doomed(g, { x, y: s.h / 2, r: NOTE_R * p.k * 0.62 }, look);
+	}
 	g.globalAlpha = 1;
 }
 

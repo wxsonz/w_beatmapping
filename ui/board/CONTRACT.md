@@ -14,7 +14,7 @@ Show a song's sections laid out, to arrange, to cut, to write notes on and to li
 - **B1** When arranged as a line, then all sections are side by side and it scrolls sideways; as rows, one section is one row and a bar is as wide in all of them; as boxes, one section is one box and one bar one line.
 - **B2** When a song gets its first cuts, or `fall()` is called, then each section falls out of its block on the strip, one after the other, in a soft light with its colours apart, and lands in its place.
 - **B3** When the cuts or the arrangement change, then every section slides from where it was.
-- **B4** When its hand does not write, then a click tells where in the song it was and a drag moves the board. When it writes, then `press`, `drag` and `release` are told, and only the middle button moves the board. The wheel scrolls.
+- **B4** When its hand does not write, then a click tells where in the song it was and a drag moves the board. When it writes, then `press`, `drag` and `release` are told, and only the middle button moves the board; let go where it was, it is a click. The wheel scrolls, with Alt it asks for another grid.
 - **B5** When the playhead enters a section, then that one is lit and brought into sight; one larger than the window is turned like a page while it plays.
 - **B6** When nothing changes, then nothing is drawn.
 - **B7** When `calls.is_still()`, then nothing falls or slides: it is there.
@@ -26,3 +26,6 @@ Show a song's sections laid out, to arrange, to cut, to write notes on and to li
 - **B11** When something is written, then the notes are on their beats, a roll goes on on the next line, and the grid's lines come in with the room between them.
 - **B15** When a chart has branches, then their bars have a band, with the way that is shown in words.
 - **B14** When only the playhead or the pointer moved, then the picture of the sections and their notes is copied, not drawn again. Scrolled up or down, only what comes into sight is drawn.
+- **B16** However it is arranged and zoomed, there is room before a line's first beat for a big note.
+- **B17** When something is dragged, then `trail` says every line it went over and from where to where. A stroke that starts straight down stays on its beat. Held near an edge, the board comes along.
+- **B18** When the pointer is on a section's head while notes are written, then the spot has that `section`, and the head is lit with `calls.head_says()`.

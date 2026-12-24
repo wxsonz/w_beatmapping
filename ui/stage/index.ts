@@ -55,6 +55,8 @@ export type t_stage_calls =
 	readonly point: (spot: t_spot | null) => void;
 	/* the wheel: one part of a beat on, or back */
 	readonly step: (by: 1 | -1) => void;
+	/* the wheel with Alt: a finer or a coarser grid */
+	readonly snap: (by: 1 | -1) => void;
 	readonly pixel_ratio: () => number;
 	/* its colours may change: `redraw` after that */
 	readonly look: t_look;
@@ -114,21 +116,27 @@ function listen(canvas: HTMLCanvasElement, h: t_held,
 			is_more: e.shiftKey };
 	};
 
-	/* 1. the wheel moves the song */
+	/* 1. the wheel moves the song, with Alt the grid */
 	canvas.addEventListener("wheel", (e) =>
 	{
 		e.preventDefault();
-		calls.step((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+		const by = (e.deltaY || e.deltaX) > 0 ? 1 : -1;
+
+		if (e.altKey)
+			calls.snap(by > 0 ? -1 : 1);
+		else
+			calls.step(by);
 	}, { passive: false });
 	canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-	/* 2. a press writes, or erases */
+	/* 2. a press writes; the middle button plays from there */
 	canvas.addEventListener("pointerdown", (e) =>
 	{
 		const at = spot(e);
 
-		if (e.button === 1 || h.is_held || !at)
+		if (h.is_held || !at)
 			return;
-		if (!h.hand.is_pen)
+		e.preventDefault();
+		if (!h.hand.is_pen || e.button === 1)
 		{
 			calls.click(at);
 			return;

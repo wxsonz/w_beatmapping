@@ -21,8 +21,9 @@ function press(page: t_page, what: string): Promise<unknown>
 
 function type_key(page: t_page, code: string): Promise<unknown>
 {
-	return cdp_eval(page, `document.body.dispatchEvent(new KeyboardEvent(
-		"keydown", { code: "${code}", bubbles: true }))`);
+	return cdp_eval(page, `["keydown", "keyup"].forEach((type) =>
+		document.body.dispatchEvent(new KeyboardEvent(
+			type, { code: "${code}", bubbles: true })))`);
 }
 
 const CHARTS = `[...document.querySelectorAll("#charts option")]
@@ -41,7 +42,6 @@ async function write_all(page: t_page): Promise<void>
 		await press(page, "#next");
 		await type_key(page, "Home");
 		await type_key(page, "Enter");
-		await type_key(page, "ArrowRight");
 		await type_key(page, "Enter");
 		assert.equal(await cdp_eval(page, COUNT), 2, game);
 		await press(page, "#game");
@@ -56,7 +56,7 @@ test("what was done is there after the page is loaded again", async () =>
 	await press(page, "#next");
 	await press(page, "[data-game=tja]");
 	await press(page, "#next");
-	await type_key(page, "KeyK");
+	await type_key(page, "Digit2");
 	await type_key(page, "Enter");
 	await new Promise((r) => setTimeout(r, 1000));
 	await cdp_wait(page, SAVED);
@@ -194,7 +194,6 @@ test("B5 a folder keeps up with what is written", async () =>
 	assert.equal(first[chart], 1);
 	/* 2. one more note: written there without being asked */
 	await press(page, "#back");
-	await type_key(page, "ArrowRight");
 	await type_key(page, "Enter");
 	await cdp_wait(page, `${lines}.then((all) =>
 		all[${JSON.stringify(chart)}] === 2)`, 6000);

@@ -260,11 +260,13 @@ function draw(g: CanvasRenderingContext2D, s: t_scene): void
 	}
 }
 
-/* the lane nearest to a point: a button or an area, or only of those the
- * tool can write on */
+/* the lane nearest to a point: a button or an area; a slide's or a touch's
+ * tool only finds its own */
 function nearest(s: t_scene, x: number, y: number): number
 {
-	const [from, to] = games_tool("maimai", s.hand.cursor)?.lanes ?? [0, 40];
+	const tool = games_tool("maimai", s.hand.cursor);
+	const [from, to] = tool?.kind === "slide" || (tool?.lanes?.[0] ?? 0) > 0
+		? tool?.lanes ?? [0, 40] : [0, 40];
 	const far = Array.from({ length: to - from + 1 }, (_, i) =>
 	{
 		const at = ring_lane(from + i);

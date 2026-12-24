@@ -54,9 +54,9 @@
 <button type="button" value="join" data-tip="click near a cut to take it away: J"><i></i>join</button>
 </div>
 <div id="pen_tools" class="tools on-notes" role="toolbar" aria-label="tools">
-<button type="button" value="listen" aria-keyshortcuts="V" data-tip="click a place to play from there: V"><i></i>listen</button>
-<button type="button" value="pick" aria-keyshortcuts="S" data-tip="click or draw a box around notes, drag them, stretch their ends: S. Shift adds more"><i></i>select</button>
-<button type="button" value="erase" aria-keyshortcuts="E" data-tip="click a note, or drag over many: E. The right button erases with any tool"><i></i>erase</button>
+<button type="button" value="listen"><i></i>listen</button>
+<button type="button" value="pick"><i></i>select</button>
+<button type="button" value="erase"><i></i>erase</button>
 </div>
 <div id="marks" class="tools on-notes" role="group" aria-label="what new notes have"></div>
 <label class="field on-notes" id="snap_field">snap 1 /
@@ -82,7 +82,12 @@
 <div id="desk" class="on-sections on-notes">
 <div id="bezel">
 <span><span class="on-notes"><output id="note_count">0</output> notes<span id="picked"></span> in </span><output id="count"></output> <span id="count_of">sections</span></span>
-<div class="row"><div id="arrange" role="toolbar" aria-label="arrangement">
+<div class="row"><div id="fill_bar" class="row on-notes"><span>a click writes</span><div id="fills" class="tools" role="toolbar" aria-label="what a click writes">
+<button type="button" value="one" data-tip="one note, or drag to paint: A goes on to the next">one note</button>
+<button type="button" value="section" data-tip="the same beat all through the section. A click on a section's number does it too">the section</button>
+<button type="button" value="song" data-tip="the same beat all through the song">the song</button></div>
+<label>every <select id="every_beats"><option value="0.25">1/4</option><option value="0.5">1/2</option><option value="1" selected>1/1</option><option value="2">2 beats</option><option value="0">bar</option></select></label></div>
+<div id="arrange" role="toolbar" aria-label="arrangement">
 <button type="button" value="line" data-tip="one long line" aria-label="one long line"><svg viewBox="0 0 24 24"><path d="M2 8h5v8H2zM9 8h6v8H9zM17 8h5v8h-5z"/></svg></button>
 <button type="button" value="rows" data-tip="a row for each section" aria-label="a row for each section"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM3 10h13v4H3zM3 16h18v4H3z"/></svg></button>
 <button type="button" value="boxes" data-tip="a box for each section, a line for each bar" aria-label="a box for each section, a line for each bar"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></button>
@@ -132,7 +137,7 @@
 <span><span id="saved"></span></span>
 <span class="on-timing">wheel: scroll, Ctrl+wheel: zoom, drag BAR 1: offset, click: move the playhead, Space: play</span>
 <span class="on-sections">drag a cut: move it, up and down: jump, Ctrl+wheel: zoom, middle button: move the board, Space: play</span>
-<span class="on-notes">right button: erase, left and right: step, Enter: write, Ctrl+wheel: zoom, middle button: move the board, ?: all keys</span>
+<span class="on-notes">each mouse button has its tool, a click on the same note takes it away, drag: paint, a section's number: fill it, Ctrl: select, ?: all keys</span>
 <span class="on-export">nothing is uploaded: the files are made here</span>
 </div>
 <ol id="lamps"><li>Timing</li><li>Game</li><li>Sections</li><li>Notes</li><li>Export</li></ol>

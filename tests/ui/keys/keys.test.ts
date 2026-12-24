@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GAME_IDS } from "../../../core/games/index.ts";
+import { GAMES, GAME_IDS } from "../../../core/games/index.ts";
+import type { t_game } from "../../../shared/index.ts";
 import { keys_name } from "../../../ui/keys/index.ts";
 import { writing_keys } from "../../../ui/writing/index.ts";
 import type { t_writing_desk } from "../../../ui/writing/index.ts";
@@ -18,15 +19,20 @@ test("no key of a game's page is there twice", () =>
 {
 	const desk = {} as t_writing_desk;
 
-	for (const game of GAME_IDS)
-	{
-		const all = writing_keys(desk, game).map((k) =>
-			`${keys_name(k)} ${k.shift ?? "any"}`);
+	/* mania with every number of columns it can have */
+	const charts = GAME_IDS.flatMap((game): { game: t_game; keys: number }[] =>
+		game === "mania"
+			? Array.from({ length: 10 }, (_, i) => ({ game, keys: i + 1 }))
+			: [{ game, keys: GAMES[game].lanes }]);
 
-		assert.equal(new Set(all).size, all.length, game);
+	for (const chart of charts)
+	{
+		const { game } = chart, table = writing_keys(desk, chart);
+		const all = table.map((k) => `${keys_name(k)} ${k.shift ?? "any"}`);
+
+		assert.equal(new Set(all).size, all.length, `${game} ${chart.keys}`);
 		/* these belong to every page */
 		for (const code of ["KeyI", "Comma", "Period", "Space", "Slash"])
-			assert.ok(writing_keys(desk, game).every((k) =>
-				k.code !== code), `${game} ${code}`);
+			assert.ok(table.every((k) => k.code !== code), `${game} ${code}`);
 	}
 });

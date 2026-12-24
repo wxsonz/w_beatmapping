@@ -7,16 +7,16 @@ import
 } from "../../core/branches/index.ts";
 import
 {
-	GAMES, games_lane_name, games_lanes, games_tool,
+	GAMES, games_lane_name, games_lanes, games_tool, games_tool_on,
 } from "../../core/games/index.ts";
-import type { t_kind } from "../../core/games/index.ts";
 import
 {
 	notes_hits, notes_near, notes_say, notes_snap, notes_step,
 } from "../../core/notes/index.ts";
 import
 {
-	timing_bar_of, timing_bar_tick, timing_name, timing_tick_at, timing_tick_of,
+	timing_bar_of, timing_bar_tick, timing_name, timing_places, timing_tick_at,
+	timing_tick_of,
 } from "../../core/timing/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
 import type { t_game, t_note, t_spot } from "../../shared/index.ts";
@@ -35,6 +35,7 @@ import type { t_player } from "../player/index.ts";
 import type { t_session_owner } from "../session/index.ts";
 import type { t_stage } from "../stage/index.ts";
 import { writing_keys } from "./writing_keys.ts";
+import { typing_create } from "./writing_typing.ts";
 
 export { writing_keys } from "./writing_keys.ts";
 
@@ -65,7 +66,15 @@ export type t_writing =
 	readonly press: (spot: t_spot, is_right: boolean) => void;
 	/* the playhead one part of a beat on, or back */
 	readonly walk: (by: 1 | -1) => void;
+	/* the grid finer, or coarser */
+	readonly snap: (by: 1 | -1) => void;
+	/* what a click on a section's head does, in a word */
+	readonly head_says: () => string;
 	readonly keys: () => readonly t_key[];
+	/* a key went up; null: nobody knows which are still down */
+	readonly key_up: (code: string | null) => void;
+	/* while Ctrl is held the tool that writes is the one that selects */
+	readonly lend: (is_held: boolean) => void;
 };
 
 /* what a desk can be asked for by its keys */
@@ -77,7 +86,13 @@ export type t_writing_desk =
 	readonly jump: (by: 1 | -1) => void;
 	/* to the start or the end of the song */
 	readonly far: (to: 0 | 1) => void;
-	readonly write: (lane: number | null) => void;
+	/* a key that writes: with a tool, or into a lane, or both as they are */
+	readonly write: (code: string, tool: string | null, lane: number | null,
+		is_more: boolean) => void;
+	/* one step back, and what is there goes */
+	readonly take_back: () => void;
+	/* a click writes one note, all of the section, all of the song */
+	readonly next_fill: () => void;
 	readonly turn_lane: (by: 1 | -1) => void;
 	readonly pick_here: () => void;
 	readonly pick_all: () => void;
@@ -98,21 +113,17 @@ function counted(n: number): string
 	return `${n} note${n === 1 ? "" : "s"}`;
 }
 
-/* the tool in the hand if it can write on a lane, else the first that can */
-function tool_for(kinds: readonly t_kind[], now: string,
-	lane: number): t_kind | undefined
-{
-	const fits = (k: t_kind): boolean =>
-		!k.lanes || (lane >= k.lanes[0] && lane <= k.lanes[1]);
-
-	return kinds.find((k) => k.tool === now && fits(k)) ?? kinds.find(fits);
-}
+const FILLS = [["one", "a click writes one note"],
+	["section", "a click fills its section"],
+	["song", "a click fills the song"]] as const;
+const HEAD_SAYS: Readonly<Record<string, string>> =
+	{ listen: "play", pick: "select", erase: "clear" };
 
 export function writing_create(p: t_writing_parts): t_writing
 {
 	const h: { ghost: t_ghost | null; lane: number; heard: unknown;
-		game: t_game | null } =
-		{ ghost: null, lane: 0, heard: null, game: null };
+		game: t_game | null; lent: string | null } =
+		{ ghost: null, lane: 0, heard: null, game: null, lent: null };
 	const { session, player } = p;
 	const rate = (): number => session.now().song?.rate ?? 44100;
 	const now_tick = (): number =>
@@ -128,11 +139,11 @@ export function writing_create(p: t_writing_parts): t_writing
 	const here = (): number => notes_snap(now_tick(), step(), last());
 	const place = (tick: number): string =>
 		timing_name(session.now().timing, tick);
-	/* the section the playhead is in, in ticks */
-	const section = (): { at: number; to: number } =>
+	/* the section a place is in, in ticks */
+	const section = (tick = here()): { at: number; to: number } =>
 	{
 		const { cuts, timing } = session.now();
-		const bar = timing_bar_of(timing, here()) + 1e-9;
+		const bar = timing_bar_of(timing, tick) + 1e-9;
 		const i = cuts.findLastIndex((cut) => cut <= bar);
 		const next = cuts[i + 1] ?? Math.ceil(timing_bar_of(timing, last()));
 
@@ -145,6 +156,22 @@ export function writing_create(p: t_writing_parts): t_writing
 	const pen = pen_create({
 		chart: () => session.now().chart, grab: session.grab,
 		set_notes: session.set_notes, last,
+		places: (tick, fill, every) =>
+		{
+			const { at, to } = section(tick);
+			const room = fill === "song"
+				? { from: 0, to: last() } : { from: at, to };
+
+			return timing_places(session.now().timing, tick, every, room)
+				.filter((one) => one <= last());
+		},
+		filled: (count, is_erase) =>
+		{
+			const did = is_erase ? "taken away" : "written";
+
+			p.say(count > 0 ? `${counted(count)} ${did}`
+				: "nothing to do here: only short notes fill");
+		},
 		wrote: (note) =>
 		{
 			const game = session.now().game;
@@ -212,9 +239,11 @@ export function writing_create(p: t_writing_parts): t_writing
 
 		if (!is_known && game)
 			pen.set({ tool: GAMES[game].kinds[0].tool });
-		/* what is under the pointer was a note of the game before */
+		/* what is under the pointer was a note of the game before, and the
+		 * right button had its tool */
 		if (game !== h.game)
 		{
+			pen.set({ right: game ? GAMES[game].right : "" });
 			h.game = game;
 			h.ghost = null;
 			p.stage().set_ghost(null);
@@ -229,7 +258,9 @@ export function writing_create(p: t_writing_parts): t_writing
 	{
 		const ghost = p.is_here() ? pen.ghost(spot) : null;
 
-		if (JSON.stringify(ghost) === JSON.stringify(h.ghost))
+		/* the pen gives the same one again while the pointer stays in place */
+		if (ghost === h.ghost || (!ghost?.more && !h.ghost?.more
+			&& JSON.stringify(ghost) === JSON.stringify(h.ghost)))
 			return;
 		h.ghost = ghost;
 		p.stage().set_ghost(ghost);
@@ -251,6 +282,11 @@ export function writing_create(p: t_writing_parts): t_writing
 			p.say([notes_say(note, game), lane && `on ${lane}`, what,
 				place(note.at)].filter((x) => x !== "").join(" "));
 	};
+	const typing = typing_create({
+		pen, here, step, say: say_note, game: () => session.now().game,
+		is_playing: player.is_playing,
+		go: (tick) => go(Math.min(last(), tick)),
+	});
 	const desk: t_writing_desk = {
 		set_pen: (change) =>
 		{
@@ -261,6 +297,8 @@ export function writing_create(p: t_writing_parts): t_writing
 		now: pen.now,
 		walk: (by) =>
 		{
+			if (typing.walk(by))
+				return;
 			const tick = Math.min(last(), notes_step(now_tick(), step(), by));
 
 			go(tick);
@@ -274,23 +312,46 @@ export function writing_create(p: t_writing_parts): t_writing
 			go(to === 0 ? 0 : notes[notes.length - 1]?.to ?? last());
 			p.say(to === 0 ? "the start" : "the last note");
 		},
-		write: (want) =>
+		write: (code, tool, want, is_more) =>
 		{
-			const { chart } = session.now(), lane = want ?? h.lane;
+			const { chart } = session.now();
 			const count = chart ? games_lanes(chart.game, chart.keys) : 0;
-			const was = pen.now().tool;
-			const kind = chart
-				&& tool_for(GAMES[chart.game].kinds, was, lane % count);
+			const lane = want ?? h.lane % (count || 1);
+			const kind = chart && games_tool_on(chart.game,
+				tool ?? pen.now().tool, lane);
 
 			if (!kind || lane >= count)
 				return;
 			h.lane = lane;
-			pen.set({ tool: kind.tool });
-			const note = pen.write(here(), lane);
+			typing.down({ code, tool: kind.tool, lane, is_more });
+		},
+		take_back: () =>
+		{
+			/* 1. like the last letter of a word */
+			if (pen.picked().length > 0)
+			{
+				desk.remove();
+				return;
+			}
+			const tick = notes_step(now_tick(), step(), -1);
+			const { notes } = session.now();
+			const gone = notes.filter((n) => n.at === tick);
 
-			pen.set({ tool: was });
-			if (note)
-				say_note(note, "written at");
+			go(tick);
+			session.grab();
+			if (gone.length > 0)
+				session.set_notes(notes.filter((n) => n.at !== tick));
+			p.say(gone.length > 0
+				? `${counted(gone.length)} deleted at ${place(tick)}`
+				: `nothing at ${place(tick)}`);
+		},
+		next_fill: () =>
+		{
+			const at = FILLS.findIndex(([fill]) => fill === pen.now().fill);
+			const [fill, says] = FILLS[(at + 1) % FILLS.length];
+
+			desk.set_pen({ fill });
+			p.say(says);
 		},
 		turn_lane: (by) =>
 		{
@@ -334,12 +395,17 @@ export function writing_create(p: t_writing_parts): t_writing
 		},
 		remove: () =>
 		{
+			/* what is picked, else what is at the playhead */
+			const { notes } = session.now();
+
+			if (pen.picked().length === 0)
+				pen.pick(notes.filter((n) => n.at === here()));
 			const count = pen.picked().length;
 
 			if (count > 0)
 				pen.remove();
 			p.say(count > 0 ? `${counted(count)} deleted`
-				: "nothing is picked: pick notes first");
+				: "nothing is selected, and no note is here");
 		},
 		copy: (is_cut) =>
 		{
@@ -400,6 +466,25 @@ export function writing_create(p: t_writing_parts): t_writing
 			h.lane = spot.lane ?? h.lane;
 			point(null);
 		},
-		keys: () => writing_keys(desk, session.now().game),
+		snap: desk.snap,
+		head_says: () => HEAD_SAYS[pen.now().tool] ?? "fill",
+		keys: () => writing_keys(desk, session.now().chart),
+		lend: (is_held) =>
+		{
+			const { game } = session.now(), { tool } = pen.now();
+
+			if (is_held && h.lent === null && game && games_tool(game, tool))
+			{
+				h.lent = tool;
+				desk.set_pen({ tool: "pick" });
+			}
+			else if (!is_held && h.lent !== null)
+			{
+				if (tool === "pick")
+					desk.set_pen({ tool: h.lent });
+				h.lent = null;
+			}
+		},
+		key_up: (code) => code === null ? typing.forget() : typing.up(code),
 	};
 }

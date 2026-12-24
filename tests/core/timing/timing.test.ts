@@ -3,7 +3,8 @@ import { test } from "node:test";
 import
 {
 	timing_bar_of, timing_bar_tick, timing_beat_at, timing_beat_from,
-	timing_clean, timing_clicks, timing_set_meter, timing_set_tempo,
+	timing_clean, timing_clicks, timing_places, timing_set_meter,
+	timing_set_tempo,
 	timing_tick_at, timing_tick_of,
 } from "../../../core/timing/index.ts";
 import { BEAT_TICKS } from "../../../shared/index.ts";
@@ -89,4 +90,20 @@ test("B7 changes are set, replaced and taken away, always in order", () =>
 
 	assert.deepEqual(odd.meters, [{ bar: 2, num: 32, den: 8 }]);
 	assert.deepEqual(timing_set_meter(odd, 2, null).meters, []);
+});
+
+test("B8 the same place in every beat, or once in every bar", () =>
+{
+	/* bars of 4, 3, 3 and 3.5 beats */
+	const at = (beat: number, every: number, to = 13.5): number[] =>
+		timing_places(TURNS, beat * BEAT_TICKS, every * BEAT_TICKS,
+			{ from: 0, to: to * BEAT_TICKS }).map((n) => n / BEAT_TICKS);
+
+	assert.deepEqual(at(5.5, 1, 7), [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]);
+	assert.deepEqual(at(4, 2), [0, 2, 4, 6, 7, 9, 10, 12]);
+	/* the fourth beat: only bars that have one */
+	assert.deepEqual(at(3, 0), [3, 13]);
+	assert.deepEqual(timing_places(TURNS, 0, BEAT_TICKS,
+		{ from: 5 * BEAT_TICKS, to: 8 * BEAT_TICKS })
+		.map((n) => n / BEAT_TICKS), [5, 6, 7]);
 });

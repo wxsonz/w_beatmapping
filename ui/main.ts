@@ -14,7 +14,7 @@ import { cutting_create } from "./cutting/index.ts";
 import { dialog_create } from "./dialog/index.ts";
 import { files_desk_create, files_out_create } from "./files_desk/index.ts";
 import type { t_folder, t_opened } from "./files_desk/index.ts";
-import { keys_find, keys_list } from "./keys/index.ts";
+import { keys_find, keys_is_typing, keys_list } from "./keys/index.ts";
 import type { t_key } from "./keys/index.ts";
 import { knob_create } from "./knob/index.ts";
 import { look_apply, look_read } from "./look/index.ts";
@@ -160,7 +160,8 @@ const track = track_create(by_id("track"), by_id("scroll"), {
 });
 const board = board_create(by_id("board"), {
 	...on_canvas, is_still, press: writing.press, drag: writing.pen.drag,
-	release: writing.pen.release,
+	release: writing.pen.release, is_stroke: writing.pen.is_stroke,
+	head_says: writing.head_says, snap: writing.snap,
 	click: (spot) =>
 	{
 		if (steps.now() === "sections")
@@ -179,6 +180,7 @@ const board = board_create(by_id("board"), {
 const stage = stage_create(by_id("stage"), {
 	...on_canvas, press: writing.press, drag: writing.pen.drag,
 	release: writing.pen.release, point: writing.point, step: writing.walk,
+	snap: writing.snap,
 	click: (spot) => play_from(sample_of(spot)),
 });
 const panel = panel_create(by_id("panel"));
@@ -191,6 +193,7 @@ const cut_keys = tool_keys_create(by_id("cut_tools"),
 const pen_bar = pen_bar_create({
 	tools: by_id("pen_tools"), marks: by_id("marks"),
 	snap: readout("snap"), hits: readout("hits"),
+	fills: by_id("fills"), every: by_id("every_beats"),
 	new_key: () => document.createElement("button"),
 }, writing.pen.now, (change) =>
 {
@@ -696,6 +699,34 @@ document.addEventListener("keydown", (e) =>
 		keys_list(by_id("key_list"), key_table(), steps.now());
 	key.does(e);
 	show_hands();
+});
+/* Ctrl selects for as long as it is held; and a note that was typed is there
+ * when its key goes up */
+function lend(is_held: boolean): void
+{
+	if (steps.now() === "notes" && !document.querySelector("dialog[open]"))
+	{
+		writing.lend(is_held);
+		show_hands();
+	}
+}
+
+document.addEventListener("keydown", (e) =>
+{
+	if (e.key === "Control" && !e.repeat && !keys_is_typing(e.target))
+		lend(true);
+});
+document.addEventListener("keyup", (e) =>
+{
+	if (e.key === "Control")
+		lend(false);
+	else
+		writing.key_up(e.code);
+});
+window.addEventListener("blur", () =>
+{
+	lend(false);
+	writing.key_up(null);
 });
 /* a key pressed with the pointer keeps no focus: Space plays, and does not
  * press it again */

@@ -38,11 +38,22 @@ export type t_rule =
 	readonly usual: number;
 	readonly step: number;
 };
+/* a key that writes at the playhead, as the game itself is played: with a
+ * tool, or into a lane with whatever writes there */
+export type t_type_key =
+	{ readonly code: string; readonly tool: string | null;
+		readonly lane: number };
+/* the keys of the tools every game has */
+export type t_hand_keys = { readonly listen: string; readonly pick: string;
+	readonly erase: string; readonly fill: string };
 export type t_game_kind =
 {
 	readonly name: string;
 	readonly stage: t_stage_kind;
 	readonly kinds: readonly t_kind[];
+	/* the tool on the right button until another is put there; the left one
+	 * starts with the first of `kinds` */
+	readonly right: string;
 	readonly marks: readonly t_mark_kind[];
 	readonly rules: readonly t_rule[];
 	/* lanes it has; where a chart can choose, `keys` says between what */
@@ -64,7 +75,7 @@ export const OSU_FIELD = { w: 512, h: 384 } as const;
 const SOUNDS: readonly t_mark_kind[] = [
 	{ bit: MARK.whistle, label: "whistle", key: "KeyW",
 		tip: "a whistle with the hit" },
-	{ bit: MARK.finish, label: "finish", key: "KeyF",
+	{ bit: MARK.finish, label: "finish", key: "KeyG",
 		tip: "a cymbal with the hit" },
 	{ bit: MARK.clap, label: "clap", key: "KeyC", tip: "a clap with the hit" },
 ];
@@ -83,11 +94,11 @@ const OSU_LEVELS = ["Easy", "Normal", "Hard", "Insane", "Expert"];
 
 const DRUM: readonly t_kind[] = [
 	{ tool: "don", kind: "don", label: "don",
-		key: "KeyD", is_long: false, lanes: null,
-		tip: "the drum's skin: click to write, drag to move" },
+		key: "Digit1", is_long: false, lanes: null,
+		tip: "the drum's skin: click, or drag to paint" },
 	{ tool: "ka", kind: "ka", label: "ka",
-		key: "KeyK", is_long: false, lanes: null,
-		tip: "the drum's rim: click to write, drag to move" },
+		key: "Digit2", is_long: false, lanes: null,
+		tip: "the drum's rim: click, or drag to paint" },
 	{ tool: "roll", kind: "roll", label: "roll",
 		key: "KeyR", is_long: true, lanes: null,
 		tip: "press where it starts, drag to where it ends" },
@@ -108,7 +119,7 @@ const LASER = "press where the knob starts, drag to where it goes;"
 export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 {
 	osu: {
-		name: "osu!", stage: "field", lanes: 1, keys: null,
+		name: "osu!", stage: "field", lanes: 1, keys: null, right: "slider",
 		levels: OSU_LEVELS, marks: [COMBO, ...SOUNDS],
 		rules: [HP, rule("cs", "circle size", 4), AR, OD, SV],
 		kinds: [
@@ -126,11 +137,13 @@ export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 	},
 	taiko: {
 		name: "osu!taiko", stage: "lane", lanes: 1, keys: null, kinds: DRUM,
+		right: "ka",
 		levels: ["Kantan", "Futsuu", "Muzukashii", "Oni", "Inner Oni"],
 		marks: [BIG], rules: [HP, OD, SV],
 	},
 	catch: {
 		name: "osu!catch", stage: "fall", lanes: 1, keys: null,
+		right: "stream",
 		levels: ["Cup", "Salad", "Platter", "Rain", "Overdose"],
 		marks: [COMBO, ...SOUNDS],
 		rules: [HP, rule("cs", "fruit size", 4), AR, SV],
@@ -148,7 +161,7 @@ export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 		],
 	},
 	mania: {
-		name: "osu!mania", stage: "fall", lanes: 4,
+		name: "osu!mania", stage: "fall", lanes: 4, right: "hold",
 		keys: { least: 1, most: 10 }, levels: OSU_LEVELS, marks: SOUNDS,
 		rules: [HP, OD],
 		kinds: [TAP("click a column"),
@@ -156,17 +169,19 @@ export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 	},
 	tja: {
 		name: "TJA", stage: "lane", lanes: 1, keys: null, kinds: DRUM,
+		right: "ka",
 		levels: ["Easy", "Normal", "Hard", "Oni", "Edit"], marks: [BIG],
 		rules: [],
 	},
 	jubeat: {
-		name: "jubeat", stage: "field", lanes: 16, keys: null,
+		name: "jubeat", stage: "field", lanes: 16, keys: null, right: "hold",
 		levels: ["BSC", "ADV", "EXT"], marks: [], rules: [],
 		kinds: [TAP("click a panel to put one there, now"),
 			HOLD("press a panel, drag to where its tail starts")],
 	},
 	maimai: {
 		name: "maimai", stage: "field", lanes: MAIMAI.lanes, keys: null,
+		right: "hold",
 		levels: ["EASY", "BASIC", "ADVANCED", "EXPERT", "MASTER",
 			"Re:MASTER"],
 		rules: [],
@@ -193,7 +208,7 @@ export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 		],
 	},
 	sdvx: {
-		name: "SDVX", stage: "fall", lanes: 8, keys: null,
+		name: "SDVX", stage: "fall", lanes: 8, keys: null, right: "bt_hold",
 		levels: ["light", "challenge", "extended", "infinite"], rules: [],
 		marks: [{ bit: MARK.wide, label: "wide", key: "KeyG",
 			tip: "a laser over the double width" }],
@@ -203,9 +218,9 @@ export const GAMES: Readonly<Record<t_game, t_game_kind>> =
 			{ ...HOLD("press where it starts, drag to where it ends",
 				[0, 3]), tool: "bt_hold", label: "BT hold", key: "KeyH" },
 			{ ...TAP("click the left or the right half", [4, 5]),
-				tool: "fx", label: "FX", key: "KeyF" },
+				tool: "fx", label: "FX", key: "KeyU" },
 			{ ...HOLD("press where it starts, drag to where it ends",
-				[4, 5]), tool: "fx_hold", label: "FX hold", key: "KeyJ" },
+				[4, 5]), tool: "fx_hold", label: "FX hold", key: "KeyN" },
 			{ tool: "laser_l", kind: "laser", label: "left laser",
 				key: "KeyL", is_long: true, lanes: [6, 6], tip: LASER },
 			{ tool: "laser_r", kind: "laser", label: "right laser",
@@ -225,6 +240,32 @@ export function games_kind(game: t_game, kind: t_note_kind): t_kind
 export function games_tool(game: t_game, tool: string): t_kind | null
 {
 	return GAMES[game].kinds.find((one) => one.tool === tool) ?? null;
+}
+
+/* the tool for a lane, as like the one in hand as can be: the same if it can
+ * be there, else as long as that one; null: the game has no such lane */
+export function games_tool_on(
+	game: t_game, tool: string, lane: number): t_kind | null
+{
+	const now = games_tool(game, tool);
+	const all = GAMES[game].kinds.filter(({ lanes }) =>
+		!lanes || (lane >= lanes[0] && lane <= lanes[1]));
+
+	return all.find((k) => k === now)
+		?? all.find((k) => k.is_long === (now?.is_long ?? false))
+		?? all[0] ?? null;
+}
+
+/* with a pointer the plain taps and holds go by the lane that is pointed at:
+ * nobody has to change tools to write into the next lane */
+export function games_tool_at(
+	game: t_game, tool: string, lane = 0): t_kind | null
+{
+	const now = games_tool(game, tool);
+	const is_plain = now?.lanes?.[0] === 0
+		&& (now.kind === "tap" || now.kind === "hold");
+
+	return is_plain ? games_tool_on(game, tool, lane) : now;
 }
 
 /* the lane of a tool nearest to the one pointed at: a kind that is only on
@@ -337,3 +378,8 @@ export function games_note(
 		hits: note.kind === "slider" || note.kind === "stream" ? 1 : 0,
 		...note };
 }
+
+export
+{
+	games_hand_keys, games_long_of, games_type_keys,
+} from "./games_keys.ts";

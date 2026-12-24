@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import
 {
-	ZOOM_NONE, board_layout, board_line_at, board_line_of, board_zoom,
+	ZOOM_NONE, board_head_at, board_layout, board_line_at, board_line_of,
+	board_lines_crossed, board_zoom,
 } from "../../../ui/board/board_layout.ts";
 import type { t_layout } from "../../../ui/board/board_layout.ts";
 
@@ -54,6 +55,8 @@ test("B4 a point and the bar there find the same line", () =>
 	assert.deepEqual(board_line_at(l, x + line.x + 5, y + line.y + 5),
 		{ tile, line });
 	assert.equal(board_line_at(l, 2, 2), null);
+	assert.deepEqual([board_head_at(l, x + 9, y + 9), board_head_at(l,
+		x + line.x, y + line.y + 1)], [1, -1]);
 	assert.equal(board_line_of(l, -0.5), null);
 });
 
@@ -75,4 +78,39 @@ test("B9 zoomed, bars are that much wider and still in one place", () =>
 		assert.ok(Math.abs(bar(500) / bar(1) - 500) < 1e-6, kind);
 		assert.ok(bar(0.3) < bar(1));
 	}
+});
+
+test("B16 room before the first beat for a big note, however far in", () =>
+{
+	for (const kind of ["line", "rows", "boxes"] as const)
+		for (const times of [0.3, 1, 8, 400])
+		{
+			const l = board_layout(kind, { ...SONG, zoom: board_zoom(times) });
+			const line = l.tiles[1].lines[0], bar = line.w / line.bars;
+			/* a big note's radius: ui/board/board_notes.ts, ui/note/ */
+			const r = 1.5 * Math.min(line.h * 0.23, bar / 20);
+			const head = { line: 0, rows: 66, boxes: 40 }[kind];
+
+			assert.ok(line.x - r >= head, `${kind} ${times}: ${line.x} ${r}`);
+		}
+});
+
+test("B17 a way over the board: the lines it is on, in its order", () =>
+{
+	const l = board_layout("rows", SONG), [one, two, three] = l.tiles;
+	const x = one.x + one.lines[0].x + 100;
+
+	/* 1. straight up over three sections, the gaps between them left out */
+	const up = board_lines_crossed(l, { x, y: three.y + 9 },
+		{ x, y: one.y + 9 });
+
+	assert.deepEqual(up.map((c) => c.tile), [2, 1, 0]);
+	assert.deepEqual([up[1].from.x, Math.round(up[1].from.y),
+		Math.round(up[1].to.y)], [x, two.y + two.h, two.y]);
+	/* 2. along one, and beside all */
+	assert.deepEqual(board_lines_crossed(l, { x, y: one.y + 9 },
+		{ x: x + 50, y: one.y + 9 }).map((c) => [c.from.x, c.to.x]),
+	[[x, x + 50]]);
+	assert.deepEqual(board_lines_crossed(l, { x: 2, y: 0 }, { x: 2, y: 400 }),
+		[]);
 });

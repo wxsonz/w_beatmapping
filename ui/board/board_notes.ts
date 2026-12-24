@@ -73,6 +73,12 @@ function has_rows(chart: t_chart): boolean
 	return games_rows(chart.game, chart.keys) > 1 || chart.game === "catch";
 }
 
+/* how far down a line its notes are when there are no lanes, px */
+export function board_flat(line: t_line): number
+{
+	return line.h * (board_is_box(line) ? 0.5 : 0.62);
+}
+
 /* a small note's radius on a line, px */
 export function board_note_r(line: t_line, { chart }: t_written): number
 {
@@ -268,72 +274,117 @@ function draw_one(g: CanvasRenderingContext2D, note: t_note, at: t_at,
 	g.fillRect(x - r * 0.6, y - r, r * 1.2, 2 * r);
 }
 
-/* what draws one note on a line; how strong, 0..1 */
-function putter(g: CanvasRenderingContext2D, line: t_line, chart: t_chart,
-	s: t_line_look): (note: t_note, strong: number) => void
+/* where a note is on a line; null when it is not on it */
+function placer(line: t_line, chart: t_chart,
+	s: t_line_look): (note: t_note) => t_at | null
 {
 	/* 1. where its rows are */
 	const { part, written: { timing } } = s;
-	const r = board_note_r(line, s.written), light = g.globalAlpha;
+	const r = board_note_r(line, s.written);
 	const bar_px = line.w / line.bars, { top, high } = band(line);
 	const x_of = (tick: number): number =>
 		(timing_bar_of(timing, tick) - line.bar) * bar_px;
 	const rows = games_rows(chart.game, chart.keys);
-	const flat = line.y + line.h * (board_is_box(line) ? 0.5 : 0.62);
+	const flat = line.y + board_flat(line);
 
-	return (note, strong) =>
+	return (note) =>
 	{
 		const x = x_of(note.at), to = x_of(note.to);
 
 		if ((note.to > note.at ? to <= 0 : x < -1e-6) || x >= line.w - 1e-6)
-			return;
+			return null;
 		/* 2. its row; cut off where the line is, and far out of sight */
 		const from = Math.max(x, Math.min(0, part.from));
 
-		/* 3. a fainter one is not filled together with the others */
-		if (strong < 1)
-			s.stamps.end(g);
-		g.globalAlpha = light * strong;
-		draw_one(g, note, { r, x: line.x + from,
+		return { r, x: line.x + from,
 			to_x: line.x + Math.min(to, line.w, part.to + 9),
 			y: has_rows(chart) ? top + high
 				* games_row_of(chart.game, chart.keys, note) : flat,
 			tick_px: (to - x) / (note.to - note.at || 1),
 			wide: chart.game === "catch" ? high : (0.8 * high) / rows,
-		}, s);
-		if (strong < 1)
-			s.stamps.end(g);
-		g.globalAlpha = light;
+		};
 	};
+}
+
+/* the notes of a line that are in sight, those too that began before it */
+function in_sight(notes: readonly t_note[], line: t_line, s: t_line_look,
+	longest: number): t_note[]
+{
+	const { part, written: { timing } } = s, bar_px = line.w / line.bars;
+	const r = board_note_r(line, s.written);
+	const tick_of = (px: number): number =>
+		timing_bar_tick(timing, line.bar + px / bar_px);
+
+	return notes_between(notes, tick_of(part.from - 2 * r),
+		tick_of(part.to + 2 * r), longest);
 }
 
 export function board_notes_draw(g: CanvasRenderingContext2D, line: t_line,
 	s: t_line_look): void
 {
-	/* 1. the notes in sight, those too that began on the line before */
-	const { chart, timing, ghost, longest } = s.written, { part } = s;
+	/* 1. the first one on top, as in the game */
+	const { chart, longest } = s.written;
 
 	if (!chart)
 		return;
-	const put = putter(g, line, chart, s);
-	const r = board_note_r(line, s.written), bar_px = line.w / line.bars;
-	const tick_of = (px: number): number =>
-		timing_bar_tick(timing, line.bar + px / bar_px);
-	const notes = notes_between(chart.notes, tick_of(part.from - 2 * r),
-		tick_of(part.to + 2 * r), longest);
+	const place = placer(line, chart, s);
 
-	/* 2. the first one on top, as in the game */
-	for (let i = notes.length - 1; i >= 0; i--)
-		put(notes[i], ghost?.is_erase && ghost.note === notes[i] ? 0.35 : 1);
+	for (const note of in_sight(chart.notes, line, s, longest).reverse())
+	{
+		const at = place(note);
+
+		if (at)
+			draw_one(g, note, at, s);
+	}
 	s.stamps.end(g);
 }
 
-/* the note a press would write */
+/* crossed out: a press takes it away */
+function draw_gone(g: CanvasRenderingContext2D, { x, y, r }: t_at,
+	look: t_look): void
+{
+	const strong = g.globalAlpha, half = Math.max(2.5, r * 0.8);
+
+	/* 1. dimmed, then a light cross */
+	g.globalAlpha = 0.6 * strong;
+	g.fillStyle = look.back;
+	g.fillRect(x - r - 2, y - r - 2, 2 * r + 4, 2 * r + 4);
+	g.globalAlpha = strong;
+	g.strokeStyle = look.text;
+	g.lineWidth = Math.max(1.5, r * 0.25);
+	g.beginPath();
+	for (const way of [1, -1])
+	{
+		g.moveTo(x - half, y - way * half);
+		g.lineTo(x + half, y + way * half);
+	}
+	g.stroke();
+}
+
+/* what a press would write, or take away */
 export function board_ghost_draw(g: CanvasRenderingContext2D, line: t_line,
 	s: t_line_look): void
 {
-	const { chart, ghost } = s.written;
+	/* 1. one, or all of a fill, in order of time */
+	const { chart, ghost } = s.written, light = g.globalAlpha;
 
-	if (chart && ghost && !ghost.is_erase)
-		putter(g, line, chart, s)(ghost.note, 0.55);
+	if (!chart || !ghost)
+		return;
+	const place = placer(line, chart, s), { note, more = [] } = ghost;
+	const all = [...in_sight([note], line, s, note.to - note.at),
+		...in_sight(more, line, s, 0)];
+
+	/* 2. fainter than what is there */
+	g.globalAlpha = light * (ghost.is_erase ? 1 : 0.55);
+	for (const one of all)
+	{
+		const at = place(one);
+
+		if (at && ghost.is_erase)
+			draw_gone(g, at, s.look);
+		else if (at)
+			draw_one(g, one, at, s);
+	}
+	s.stamps.end(g);
+	g.globalAlpha = light;
 }

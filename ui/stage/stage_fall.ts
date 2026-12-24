@@ -3,7 +3,7 @@
 import { curve_x } from "../../core/curve/index.ts";
 import
 {
-	MARK, OSU_FIELD, SDVX, games_tool,
+	MARK, OSU_FIELD, SDVX, games_tool, games_tool_at,
 } from "../../core/games/index.ts";
 import
 {
@@ -323,7 +323,10 @@ function spot(s: t_scene, x: number, y: number): t_spot
 	const column = Math.min(p.columns - 1, Math.floor(share * p.columns));
 	const reach = Math.min((NOTE_PX / p.beat) * BEAT_TICKS,
 		0.6 * BEAT_TICKS / s.snap);
-	const kind = games_tool(game, s.hand.cursor);
+	/* at the sides of the BT lanes are the knobs' */
+	const side = column === 0 ? SDVX.laser : SDVX.laser + 1;
+	const kind = games_tool_at(game, s.hand.cursor, game === "sdvx"
+		&& (column === 0 || column === p.columns - 1) ? side : 0);
 	/* 2. what is under it, what is drawn last first */
 	const near = scene_notes(s, tick - BEAT_TICKS, tick + BEAT_TICKS)
 		.filter((n) => is_on(s, p, n, { x, y }));
@@ -340,7 +343,8 @@ function spot(s: t_scene, x: number, y: number): t_spot
 			x: Math.round(share * OSU_FIELD.w) };
 	if (game === "sdvx")
 		return { ...base, x: Math.round(share * SDVX.laser_most),
-			lane: Math.min(3, Math.max(0, column - 1)), row: share };
+			lane: kind?.kind === "laser" ? side
+				: Math.min(3, Math.max(0, column - 1)), row: share };
 	return { ...base, lane: column, row: (column + 0.5) / keys };
 }
 

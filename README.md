@@ -11,10 +11,12 @@ Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?*
 2. **Game**: a song can have charts for several games
 3. **Sections**: **auto sectionize**, 8 bars each, or cut by hand with listen, cut and join
 4. **Notes**: the game's own view, the whole song beside or under it, and the details of what is selected
-   - each game's notes as tools, right button erases, **snap** says how many parts of a beat
-   - **select** (S): click, box, Shift adds; drag, stretch; copy, paste, copy after, flip
+   - a tool on each mouse button: don and ka, tap and hold, circle and slider; a right click on a tool puts it on the right button. The same note again takes it away
+   - drag to paint, along a line or straight down over many sections; **snap** (or Alt+wheel) says how many parts of a beat; Shift is one big note
+   - a click on a section's number fills it, a note on every beat; **the section** and **the song** do that from any place (A)
+   - **select** (S, or hold Ctrl): click, box, Shift adds; drag, stretch; copy, paste, copy after, flip. The middle button plays from there
    - the details: exact numbers for notes; tempo, meter, note speed and kiai from the playhead on
-   - by keyboard: left and right walk, Enter writes, digits write into lanes, also while it plays (at 0.25 to 1 times the speed)
+   - by keyboard, typed like words: the keys the game is played with (D F J K on a drum, digits for lanes, the square from 1 to V for jubeat) write and go one step on, together they are a chord, held with right they are a long note, Backspace takes the last one back; also while it plays (at 0.25 to 1 times the speed)
 5. **Export**: `.osz`, TJA, memon, simai, K-Shoot MANIA, A Drum Game, or the whole work as `.wod`; as a download, or into a folder that is kept up to date (not in Firefox: it lets no page write into folders)
 
 Work is saved in the browser by itself; the start page lists it. Undo and redo go back over everything, on every page. **options** has less light and motion, more contrast, and colours for colour-blind eyes.

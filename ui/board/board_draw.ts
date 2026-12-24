@@ -4,7 +4,10 @@ import { peaks_range } from "../../core/peaks/index.ts";
 import type { t_peaks } from "../../core/peaks/index.ts";
 import type { t_look } from "../track/index.ts";
 import { board_branch_draw } from "./board_branch.ts";
-import { ROW_HEAD, TOP_HEAD, board_is_box } from "./board_layout.ts";
+import
+{
+	ROW_HEAD, TOP_HEAD, board_is_box, board_is_row,
+} from "./board_layout.ts";
 import type { t_line, t_rect, t_tile } from "./board_layout.ts";
 import type { t_moment } from "./board_motion.ts";
 import
@@ -99,7 +102,7 @@ function draw_bars(g: CanvasRenderingContext2D, line: t_line, part: t_part,
 		const is_cut_off = i * bar_px < part.from;
 
 		g.fillStyle = look.bar;
-		if (!is_box && i > 0 && !is_cut_off)
+		if (!is_box && !is_cut_off)
 		{
 			g.globalAlpha *= 0.35;
 			g.fillRect(x, line.y, 1, line.h);
@@ -109,6 +112,39 @@ function draw_bars(g: CanvasRenderingContext2D, line: t_line, part: t_part,
 			g.fillText(String(line.bar + i + 1), is_box ? 10
 				: Math.max(x, line.x + part.from) + 7, high);
 	}
+}
+
+/* a section's number, and a few words with it */
+function draw_name(g: CanvasRenderingContext2D, tile: t_tile,
+	{ index, says }: { index: number; says: string }, look: t_look): void
+{
+	const is_row = board_is_row(tile), mid = tile.h / 2 + 1;
+
+	g.fillStyle = look.text;
+	g.font = `${is_row ? 20 : 16}px ${look.font}`;
+	g.fillText(String(index + 1), 10, is_row ? mid : 19);
+	g.font = `10px ${look.font}`;
+	g.fillText(says, is_row ? 10 : 46, is_row ? mid + 16 : 18);
+}
+
+/* the pointer is on a section's head: lit, with what a click there does */
+export function board_head_draw(g: CanvasRenderingContext2D, tile: t_tile,
+	s: { index: number; says: string }, look: t_look): void
+{
+	const is_row = board_is_row(tile);
+	const w = is_row ? ROW_HEAD - 6 : tile.w;
+	const h = is_row ? tile.h : TOP_HEAD - 4;
+
+	/* 1. over what was there */
+	g.save();
+	g.translate(tile.x, tile.y);
+	g.fillStyle = look.beat;
+	g.fillRect(0, 0, w, h);
+	g.strokeStyle = look.text;
+	g.lineWidth = 2;
+	g.strokeRect(1, 1, w - 2, h - 2);
+	draw_name(g, tile, s, look);
+	g.restore();
 }
 
 export type t_tile_look =
@@ -128,8 +164,7 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 	s: t_tile_look, look: t_look): void
 {
 	const { rect, done } = s.at;
-	const is_row = tile.lines[0].x === ROW_HEAD;
-	const mid = tile.h / 2 + 1;
+	const is_row = board_is_row(tile);
 	const long = tile.bars === 1 ? "1 bar" : `${tile.bars} bars`;
 
 	/* 1. the plate and its head, as large as it is on its way */
@@ -147,11 +182,7 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 		is_row ? tile.h : TOP_HEAD - 4);
 	/* 2. what is on it comes in as it lands */
 	g.globalAlpha = done ** 3;
-	g.fillStyle = look.text;
-	g.font = `${is_row ? 20 : 16}px ${look.font}`;
-	g.fillText(String(s.index + 1), 10, is_row ? mid : 19);
-	g.font = `10px ${look.font}`;
-	g.fillText(long, is_row ? 10 : 46, is_row ? mid + 16 : 18);
+	draw_name(g, tile, { index: s.index, says: long }, look);
 	tile.lines.forEach((line, i) =>
 	{
 		const seen = s.seen[i];

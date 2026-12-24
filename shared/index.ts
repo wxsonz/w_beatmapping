@@ -165,8 +165,13 @@ export type t_spot =
 	readonly hit?: t_note | null;
 	/* the picture shows one moment: a drag on it says where, not when */
 	readonly is_now?: boolean;
-	/* Shift is held: one more */
+	/* Shift is held: one more, or the other of big and small */
 	readonly is_more?: boolean;
+	/* the pointer is on what stands for a whole section: from, to in ticks */
+	readonly section?: { readonly from: number; readonly to: number };
+	/* the ways the pointer went since the last drag, one for each line it
+	 * was on; without it, it went straight from there to here */
+	readonly trail?: readonly (readonly [t_spot, t_spot])[];
 	/* the notes inside the box drawn so far, by a picture where a box is no
 	 * stretch of time */
 	readonly inside?: readonly t_note[];

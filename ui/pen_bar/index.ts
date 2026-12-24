@@ -1,16 +1,26 @@
 // The notes page's tools on the deck: what the game at hand has to write with,
 // its switches, how fine the grid is, how often to hit a balloon. It shows a
 // pen and asks for changes to it.
-import { GAMES } from "../../core/games/index.ts";
+import { GAMES, games_hand_keys } from "../../core/games/index.ts";
 import { NOTES_SNAPS } from "../../core/notes/index.ts";
 import { BEAT_TICKS } from "../../shared/index.ts";
 import type { t_game } from "../../shared/index.ts";
-import type { t_pen } from "../pen/index.ts";
+import { keys_name } from "../keys/index.ts";
+import { pen_tool } from "../pen/index.ts";
+import type { t_fill, t_pen } from "../pen/index.ts";
 import { strip_create } from "../strip/index.ts";
 import type { t_strip_parts } from "../strip/index.ts";
 import { tool_keys_create } from "../tool_keys/index.ts";
 
 const HITS_MOST = 999;
+/* the tools every game has: their keys go by the game */
+const EVERY = ["listen", "pick", "erase"] as const;
+const TIPS = {
+	listen: "click a place to play from there",
+	pick: "click or draw a box around notes, drag them, stretch their ends."
+		+ " Holding Ctrl does the same with any tool",
+	erase: "click a note, or drag over many",
+} as const;
 
 export type t_pen_bar_parts =
 {
@@ -19,6 +29,9 @@ export type t_pen_bar_parts =
 	readonly marks: HTMLElement;
 	readonly snap: t_strip_parts;
 	readonly hits: t_strip_parts;
+	/* what one click writes, and how often in a fill */
+	readonly fills: HTMLElement;
+	readonly every: HTMLSelectElement;
 	readonly new_key: () => HTMLButtonElement;
 };
 export type t_pen_bar =
@@ -48,7 +61,8 @@ function key_of(p: t_pen_bar_parts, one: { value: string; label: string;
 
 	key.type = "button";
 	key.value = one.value;
-	key.dataset.tip = `${one.tip}: ${one.key.slice(3)}`;
+	key.dataset.tip = `${one.tip}: ${keys_name({ code: one.key })}`;
+	key.ariaKeyShortcuts = keys_name({ code: one.key });
 	key.ariaLabel = one.label;
 	key.append(icon, one.label);
 	return key;
@@ -75,9 +89,20 @@ export function pen_bar_create(p: t_pen_bar_parts, now: () => t_pen,
 			one.dataset.own = "";
 			erase.before(one);
 		}
-		p.marks.replaceChildren(...GAMES[game].marks.map((mark) =>
+		for (const tool of EVERY)
 		{
-			const one = key_of(p, { ...mark, value: String(mark.bit) });
+			const key = p.tools.querySelector<HTMLElement>(
+				`[value=${tool}]`)!;
+			const name = keys_name({ code: games_hand_keys(game)[tool] });
+
+			key.dataset.tip = `${TIPS[tool]}: ${name}`;
+			key.ariaKeyShortcuts = name;
+		}
+		p.marks.replaceChildren(...GAMES[game].marks.map((mark, i) =>
+		{
+			const one = key_of(p, { ...mark, value: String(mark.bit),
+				tip: i === 0 ? `${mark.tip}. Shift does it for one note`
+					: mark.tip });
 
 			one.addEventListener("click",
 				() => set({ marks: now().marks ^ mark.bit }));
@@ -85,7 +110,21 @@ export function pen_bar_create(p: t_pen_bar_parts, now: () => t_pen,
 		}));
 	};
 
-	/* 2. the two readouts, typed or rolled */
+	/* 2. a key pressed with the right button goes to that button */
+	p.tools.addEventListener("contextmenu", (e) =>
+	{
+		const key = e.target instanceof Element
+			? e.target.closest("button") : null;
+
+		e.preventDefault();
+		if (key && key.value !== "listen")
+			set({ right: key.value });
+	});
+	const fills = tool_keys_create(p.fills,
+		(fill) => set({ fill: fill as t_fill }));
+	p.every.addEventListener("change",
+		() => set({ every: Number(p.every.value) * BEAT_TICKS }));
+	/* 3. the two readouts, typed or rolled */
 	p.snap.input.addEventListener("change", () => set({
 		snap: pen_bar_snap(p.snap.input.valueAsNumber, now().snap) }));
 	strip_create(p.snap,
@@ -100,6 +139,18 @@ export function pen_bar_create(p: t_pen_bar_parts, now: () => t_pen,
 				refill(game);
 			h.game = game;
 			keys.show(pen.tool);
+			fills.show(pen.fill);
+			p.every.value = String(pen.every / BEAT_TICKS);
+			const right = game && pen_tool(pen, game, true);
+
+			for (const key of p.tools.querySelectorAll("button"))
+			{
+				const is_left = key.value === pen.tool;
+				const hand = key.value === right ? "right" : "";
+
+				key.dataset.hand = is_left ? "left" : hand;
+				key.ariaDescription = hand && "on the right mouse button";
+			}
 			for (const key of p.marks.querySelectorAll("button"))
 				key.ariaPressed = String((pen.marks & Number(key.value)) !== 0);
 			p.snap.input.value = String(pen.snap);

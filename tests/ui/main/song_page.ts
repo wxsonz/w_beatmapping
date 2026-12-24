@@ -89,6 +89,15 @@ export async function open_song(): Promise<t_page>
 	return page;
 }
 
+/* the page has slid in: before that nothing is where it will be */
+export async function still(page: t_page): Promise<void>
+{
+	await cdp_eval(page, `new Promise((r) => requestAnimationFrame(() =>
+		requestAnimationFrame(r))).then(() => Promise.all(
+		document.getAnimations().map((one) => one.finished)))
+		.then(() => new Promise((r) => setTimeout(r, 100)))`);
+}
+
 /* the same page again, as after F5 */
 export async function load_again(page: t_page): Promise<void>
 {

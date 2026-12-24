@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cdp_call, cdp_drag, cdp_eval } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { open_song, use_browser } from "./song_page.ts";
+import { open_song, still, use_browser } from "./song_page.ts";
 
 use_browser();
 
@@ -16,8 +16,9 @@ function press(page: t_page, what: string): Promise<unknown>
 
 function type_key(page: t_page, code: string, ctrl = false): Promise<unknown>
 {
-	return cdp_eval(page, `document.body.dispatchEvent(new KeyboardEvent(
-		"keydown", { code: "${code}", ctrlKey: ${ctrl}, bubbles: true }))`);
+	return cdp_eval(page, `["keydown", "keyup"].forEach((type) =>
+		document.body.dispatchEvent(new KeyboardEvent(
+			type, { code: "${code}", ctrlKey: ${ctrl}, bubbles: true })))`);
 }
 
 function notes(page: t_page): Promise<number>
@@ -41,7 +42,7 @@ async function open_notes(): Promise<t_page>
 	await press(page, "#next");
 	await press(page, "[data-game=taiko]");
 	await press(page, "#next");
-	await new Promise((r) => setTimeout(r, 400));
+	await still(page);
 	return page;
 }
 
@@ -53,13 +54,18 @@ function box(page: t_page, id: string): Promise<number[]>
 }
 
 /* where a beat is on the first row of the board */
-async function on_board(page: t_page): Promise<(beat: number) => t_at>
+async function on_board(page: t_page)
+	: Promise<(beat: number, row?: number) => t_at>
 {
 	const [left, top, width] = await box(page, "board");
-	const beat_px = (width - 2 * 14 - 72) / 32;
+	/* the room before the first note: ui/board/board_layout.ts */
+	const lead = 8 + Math.round((width - 2 * 14 - 72) / 8 * 0.075);
+	const head = 72 + Math.min(lead, 37);
+	const beat_px = (width - 2 * 14 - head) / 32;
 
-	return (beat) => [Math.round(left + 14 + 72 + beat * beat_px),
-		Math.round(top + 14 + 40)];
+	/* a row is 84 px high and 8 px from the next */
+	return (beat, row = 0) => [Math.round(left + 14 + head + beat * beat_px),
+		Math.round(top + 14 + 40 + row * 92)];
 }
 
 /* where a beat is on the lane, the playhead on beat 0 */
@@ -147,13 +153,11 @@ test("notes on the board and on the lane, moved, erased, undone", async () =>
 	await click(board(1));
 	await click(board(2));
 	assert.equal(await notes(page), 2);
+	/* the same note again: it goes */
 	await click(lane(1));
-	assert.equal(await notes(page), 2);
-	await click(lane(3));
-	assert.equal(await notes(page), 3);
-	await cdp_drag(page, board(3), board(2));
-	assert.equal(await notes(page), 2);
+	assert.equal(await notes(page), 1);
 	await type_key(page, "KeyZ", true);
+	await click(lane(3));
 	assert.equal(await notes(page), 3);
 	/* 2. a roll over two of them, then the eraser over all */
 	await type_key(page, "KeyR");
@@ -183,13 +187,16 @@ test("closer: what is under the pointer stays, and rests cost nothing",
 			{ type: "mouseWheel", x, y, deltaX: 0, deltaY, modifiers },
 			page.session);
 
-	/* 1. written far in and on the same beat again far out: one note */
+	/* 1. written far out, and far in it is still under the pointer: gone */
 	await cdp_drag(page, [x, y], [x, y]);
+	const one = await notes(page);
+
+	assert.equal(one, 1);
 	for (let i = 0; i < 6; i++)
 		await wheel(-600);
 	await new Promise((r) => setTimeout(r, 200));
 	await cdp_drag(page, [x, y], [x, y]);
-	assert.equal(await notes(page), 1);
+	assert.equal(await notes(page), 0);
 	for (let i = 0; i < 8; i++)
 		await wheel(600);
 	/* 2. nothing is drawn while nothing changes */
@@ -205,5 +212,174 @@ test("closer: what is under the pointer stays, and rests cost nothing",
 	assert.ok(await cdp_eval(page, `(() => { const top = (id) =>
 		document.getElementById(id).getBoundingClientRect().bottom;
 		return Math.abs(top("pen_tools") - top("hits_field")) < 8; })()`));
+	assert.deepEqual(page.errors, []);
+});
+
+/* a drag with a button of the mouse, over some places */
+async function stroke(page: t_page, button: "left" | "right" | "middle",
+	...way: t_at[]): Promise<void>
+{
+	const mouse = (type: string, [x, y]: t_at, on: string): Promise<unknown> =>
+		cdp_call(page.browser, "Input.dispatchMouseEvent", { type, x, y,
+			button: on, clickCount: 1 }, page.session);
+
+	await mouse("mouseMoved", way[0], "none");
+	await mouse("mousePressed", way[0], button);
+	for (const at of way.slice(1))
+		await mouse("mouseMoved", at, button);
+	await mouse("mouseReleased", way[way.length - 1], button);
+}
+
+/* what the bar over the board says of the selection */
+function selected(page: t_page): Promise<string>
+{
+	return cdp_eval(page, `document.getElementById("picked").textContent`);
+}
+
+test("a tool on each button, painted down over sections, and all at once",
+	async () =>
+{
+	/* 1. left is don, right is ka, each takes only its own away */
+	const page = await open_notes(), at = await on_board(page);
+
+	await stroke(page, "left", at(1));
+	await stroke(page, "right", at(2));
+	assert.equal(await notes(page), 2);
+	await stroke(page, "right", at(1));
+	assert.equal(await notes(page), 2);
+	await stroke(page, "right", at(1));
+	await stroke(page, "right", at(2));
+	assert.equal(await notes(page), 0);
+	/* 2. one fast move: every step on the way, and with a shaky hand
+	 * straight down one in each section */
+	await stroke(page, "left", at(4), at(8));
+	assert.equal(await notes(page), 17);
+	const [x, y] = at(12), [, low] = at(12, 1);
+
+	await stroke(page, "left", [x, y], [x + 1, y + 9], [x + 12, low]);
+	assert.equal(await notes(page), 19);
+	await press(page, "#undo");
+	await press(page, "#undo");
+	/* 3. a section's number: a note on every beat, and none again */
+	const [left] = await box(page, "board");
+	const head: t_at = [left + 40, at(0)[1]];
+
+	await stroke(page, "left", head);
+	assert.equal(await notes(page), 32);
+	assert.equal(await cdp_eval(page,
+		`document.getElementById("status").textContent`), "32 notes written");
+	await stroke(page, "left", head);
+	assert.equal(await notes(page), 0);
+	/* 4. all of the song with one click: 13 bars */
+	await press(page, "#fills [value=song]");
+	await stroke(page, "right", at(1));
+	assert.ok(await notes(page) >= 48);
+	assert.deepEqual(page.errors, []);
+});
+
+test("Ctrl selects while it is held, the middle button plays", async () =>
+{
+	const page = await open_notes(), at = await on_board(page);
+	const ctrl = (type: string): Promise<unknown> => cdp_eval(page,
+		`document.body.dispatchEvent(new KeyboardEvent("${type}",
+			{ key: "Control", bubbles: true }))`);
+	const tool = `document.querySelector(
+		"#pen_tools [aria-pressed=true]").value`;
+
+	await stroke(page, "left", at(4), at(8));
+	await ctrl("keydown");
+	assert.equal(await cdp_eval(page, tool), "pick");
+	const [x, y] = at(5);
+
+	await stroke(page, "left", [x - 9, y - 20], [x + 20, y],
+		[at(6.6)[0], y + 30]);
+	await ctrl("keyup");
+	assert.equal(await cdp_eval(page, tool), "don");
+	assert.equal(await selected(page), ", 7 selected");
+	assert.equal(await notes(page), 17);
+	await stroke(page, "middle", at(9));
+	assert.equal(await cdp_eval(page,
+		`document.getElementById("play").ariaPressed`), "true");
+	assert.deepEqual(page.errors, []);
+});
+
+test("typed like words: rim and skin, a chord, a long one, one back",
+	async () =>
+{
+	const page = await open_notes();
+	const key = (type: string, code: string): Promise<unknown> =>
+		cdp_eval(page, `document.body.dispatchEvent(new KeyboardEvent(
+			"${type}", { code: "${code}", bubbles: true }))`);
+	const says = `document.getElementById("status").textContent`;
+
+	/* 1. four keys, four notes, each a step on */
+	await type_key(page, "Home");
+	for (const code of ["KeyD", "KeyF", "KeyJ", "KeyK"])
+		await type_key(page, code);
+	assert.equal(await notes(page), 4);
+	assert.equal(await cdp_eval(page, says),
+		"ka written at bar 1, beat 1 and 3/4");
+	/* 2. held while the playhead walks on: a roll */
+	await key("keydown", "KeyF");
+	await type_key(page, "ArrowRight");
+	await type_key(page, "ArrowRight");
+	await key("keyup", "KeyF");
+	assert.equal(await cdp_eval(page, says), "roll written at bar 1, beat 2");
+	assert.equal(await notes(page), 5);
+	await type_key(page, "KeyF");
+	assert.equal(await cdp_eval(page, says),
+		"don written at bar 1, beat 2 and 1/2");
+	/* 3. one step back takes the last one */
+	await type_key(page, "Backspace");
+	assert.equal(await notes(page), 5);
+	assert.equal(await cdp_eval(page, says),
+		"1 note deleted at bar 1, beat 2 and 1/2");
+	/* 4. A twice, and one key fills the song */
+	await type_key(page, "KeyA");
+	await type_key(page, "KeyA");
+	await type_key(page, "KeyF");
+	assert.ok(await notes(page) >= 48);
+	assert.deepEqual(page.errors, []);
+});
+
+test("held at the edge the board comes along, Alt and the wheel: the grid",
+	async () =>
+{
+	const page = await open_notes(), at = await on_board(page), [x, y] = at(1);
+	const mouse = (type: string, more: object): Promise<unknown> =>
+		cdp_call(page.browser, "Input.dispatchMouseEvent",
+			{ type, x, y, clickCount: 1, ...more }, page.session);
+	const wheel = (deltaY: number, modifiers: number): Promise<unknown> =>
+		mouse("mouseWheel", { deltaX: 0, deltaY, modifiers });
+
+	/* 1. up is finer, down is coarser */
+	const snap = `document.getElementById("snap").value`;
+
+	await wheel(-120, 1);
+	assert.equal(await cdp_eval(page, snap), "6");
+	await wheel(120, 1);
+	assert.equal(await cdp_eval(page, snap), "4");
+	/* 2. closer, so that a row is longer than the window */
+	await wheel(-600, 2);
+	await still(page);
+	const [left, , width] = await box(page, "board");
+	const edge = { x: left + width - 3, button: "left" };
+
+	await mouse("mousePressed", { button: "left" });
+	await mouse("mouseMoved", edge);
+	const first = await notes(page);
+
+	await new Promise((r) => setTimeout(r, 500));
+	const later = await notes(page);
+
+	assert.ok(first > 4 && later > first + 4, `${first} ${later}`);
+	/* 3. let go, it rests */
+	await mouse("mouseReleased", edge);
+	const end = await notes(page);
+
+	await new Promise((r) => setTimeout(r, 200));
+	assert.equal(await notes(page), end);
+	await press(page, "#undo");
+	assert.equal(await notes(page), 0);
 	assert.deepEqual(page.errors, []);
 });
