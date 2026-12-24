@@ -1,9 +1,11 @@
 # w_oditor
 A chart editor for rhythm games, in the browser: osu! (all modes), TJA, jubeat, maimai and SDVX. Nothing is uploaded.
 
+Try it: <https://wxsonz.github.io/w_oditor/>
+
 Run: `npm install` once, then `npm start` and open <http://127.0.0.1:8137/>
 Check everything: `npm run check` (needs `chromium` on PATH)
-To share it: `npm run build`, then put `dist/` on any static host.
+To share it: a push to `main` puts it on GitHub Pages (`.github/workflows/pages.yml`). Elsewhere: `npm run build`, then put `dist/` on any static host.
 
 ## What works
 Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?** lists every key of the page.
