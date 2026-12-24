@@ -1,9 +1,15 @@
 // In a real browser: the page's own tooltips, the game, then the sections.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cdp_call, cdp_drag, cdp_eval, cdp_wait } from "../cdp.ts";
+import
+{
+	cdp_call, cdp_click, cdp_drag, cdp_eval, cdp_wait,
+} from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { SONG, TRACK, open_song, use_browser, value } from "./song_page.ts";
+import
+{
+	SONG, TRACK, open_song, still, use_browser, value,
+} from "./song_page.ts";
 
 use_browser();
 
@@ -286,5 +292,32 @@ test("the questions dance on the song's beats, and end", async () =>
 	assert.equal(await cdp_eval(page, `${more}.length`), 1);
 	await press(page, "#keep");
 	assert.equal(await cdp_eval(page, `${more}.length`), 0);
+	assert.deepEqual(page.errors, []);
+});
+
+test("sections have names, and a press on one gives it another", async () =>
+{
+	/* 1. the song's form is found by itself once it is cut */
+	const page = await open_song();
+	const form = `document.getElementById("form").textContent`;
+
+	await press(page, "#next");
+	await press(page, "[data-game=taiko]");
+	await press(page, "#keep");
+	await cdp_wait(page, `${form} !== ""`);
+	await still(page);
+	/* 2. by the key: the section of the playhead */
+	await type_key(page, "Digit2");
+	assert.match(await cdp_eval(page, form), /^verse/);
+	/* 3. by a press on its head: the next name; undo takes it back */
+	const [left, top] = await cdp_eval<number[]>(page, `(() => { const r =
+		document.getElementById("board").getBoundingClientRect();
+		return [r.left, r.top]; })()`);
+
+	await cdp_click(page, left + 40, top + 40);
+	assert.match(await cdp_eval(page, form), /^break/);
+	assert.equal(await count(page), 2);
+	await press(page, "#undo");
+	assert.match(await cdp_eval(page, form), /^verse/);
 	assert.deepEqual(page.errors, []);
 });

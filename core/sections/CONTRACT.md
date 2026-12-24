@@ -7,7 +7,8 @@ Cut a song into sections, on its bars.
 - `SECTION_BARS`: 8, `SECTION_BARS_MOST`: 64
 - `sections_bars(t, rate, length)`: how many bars there are to cut
 - `sections_every(bars, each)`, `sections_toggle(cuts, bar)`, `sections_move(cuts, i, bar, bars)`: the new cuts
-- `sections_find({ mono, rate, timing }, bars) -> { cuts, alike }`: where the song changes, and how alike any two of its bars are
+- `sections_find({ mono, rate, timing }, bars) -> { cuts, alike, sound }`: where the song changes, how alike any two of its bars are, how full each is
+- `sections_roles(heard, cuts, bars)`: intro, verse, break, chorus or outro for each section; `SECTION_ROLES`
 - `sections_letters(alike, cuts, bars)`: a letter for each section, "" for one that never comes back
 - `sections_bar_at(t, rate, sample)`, `sections_jump(cuts, from, by)`: where a sample is in bars, and the section start before or after it
 
@@ -15,6 +16,7 @@ Cut a song into sections, on its bars.
 - `core/timing/`: `timing_beat_len()`; `core/fft/`
 
 ## Behaviours
+- **B11** `sections_roles`: what is full, comes back and stands where choruses do is the chorus, at least one, 4 bars at least; before the first full section is the intro, a short rest after the last chorus the outro; between them what is thin or 2 bars is a break, else a verse.
 - **B1** When nobody cut the song, then every section has the same length, and the last is what is left.
 - **B2** When a bar is toggled, then a cut appears there, or goes if there was one. The first section's start always stays.
 - **B3** When a cut is moved, then it stays at least one bar from its neighbours: no section vanishes or swaps places.

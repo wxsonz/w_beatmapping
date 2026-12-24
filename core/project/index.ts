@@ -1,6 +1,8 @@
 // The work on a song as text, and back. What comes back may be from an older
 // page or a broken disk, so every part of it is looked at.
 import { GAMES, GAME_IDS, games_note } from "../games/index.ts";
+import { SECTION_ROLES } from "../sections/index.ts";
+import type { t_role } from "../sections/index.ts";
 import { timing_clean } from "../timing/index.ts";
 import type
 {
@@ -16,7 +18,8 @@ export type t_project =
 	readonly meta: t_meta;
 	readonly timing: t_timing;
 	readonly cutting: { readonly every: number; readonly is_said: boolean;
-		readonly own: readonly number[] | null };
+		readonly own: readonly number[] | null;
+		readonly names?: Readonly<Record<number, t_role>> };
 	readonly charts: readonly t_chart[];
 	readonly at: number;
 };
@@ -132,6 +135,14 @@ function timing_of(t: t_json): t_timing
 			? { meters: meters.sort((a, b) => a.bar - b.bar) } : {} };
 }
 
+/* what sections were called by hand, by the bar they start at */
+function names_of(x: unknown): Record<number, t_role>
+{
+	return Object.fromEntries(Object.entries(as_object(x))
+		.filter((one): one is [string, t_role] => /^\d+$/.test(one[0])
+			&& SECTION_ROLES.includes(one[1] as t_role)));
+}
+
 /* null when it is none of ours, or from a later page than this */
 export function project_unpack(packed: string): t_project | null
 {
@@ -154,6 +165,7 @@ export function project_unpack(packed: string): t_project | null
 	const own = Array.isArray(cut.own) ? [...new Set([0, ...cut.own
 		.filter((bar) => Number.isInteger(bar) && bar > 0)])]
 		.sort((a, b) => a - b) : null;
+	const names = names_of(cut.names);
 
 	return { charts, timing: timing_of(as_object(x.timing)),
 		at: Math.min(charts.length - 1, Math.max(0, num(x.at, 0))),
@@ -161,5 +173,6 @@ export function project_unpack(packed: string): t_project | null
 			creator: text(meta.creator), tags: text(meta.tags),
 			preview: num(meta.preview, -1) },
 		cutting: { own, is_said: cut.is_said === true,
-			every: Math.round(num(cut.every, 8, 1)) } };
+			every: Math.round(num(cut.every, 8, 1)),
+			...Object.keys(names).length > 0 ? { names } : {} } };
 }

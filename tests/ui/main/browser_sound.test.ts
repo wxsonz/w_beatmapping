@@ -73,6 +73,8 @@ test("the knob turns the volume, and the meter shows it", async () =>
 	await cdp_drag(page, [x, y], [x + 200, y]);
 	assert.equal(await value(page, "volume"), 100);
 	await cdp_eval(page, `document.getElementById("play").click()`);
+	/* a busy computer starts the sound late */
+	await cdp_wait(page, `document.querySelector("#meter .lit") !== null`);
 	const loud = await most_lit();
 
 	/* 2. down 80 px: half; the meter follows */

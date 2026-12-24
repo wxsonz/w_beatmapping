@@ -127,7 +127,7 @@ function say(code: t_word): void
 const on_canvas = { pixel_ratio: () => window.devicePixelRatio, look };
 const cutting = cutting_create({
 	session, player, play_from, say: tell,
-	letters: () => search.letters(),
+	letters: () => search.letters(), roles: () => search.roles(),
 	mark: (mark) =>
 	{
 		track.set_mark(mark);
@@ -163,17 +163,21 @@ const track = track_create(by_id("track"), by_id("scroll"), {
 const board = board_create(by_id("board"), {
 	...on_canvas, is_still, press: writing.press, drag: writing.pen.drag,
 	release: writing.pen.release, is_stroke: writing.pen.is_stroke,
-	head_says: writing.head_says, snap: writing.snap,
+	head_says: () => steps.now() === "sections" ? "rename"
+		: writing.head_says(),
+	snap: writing.snap,
 	click: (spot) =>
 	{
-		if (steps.now() === "sections")
+		if (steps.now() === "sections" && spot.section)
+			cutting.rename(spot.bar);
+		else if (steps.now() === "sections")
 			cutting.click(spot.bar, sample_of(spot));
 		else
 			play_from(sample_of(spot));
 	},
 	point: (spot) =>
 	{
-		cuts_point(spot && spot.bar);
+		cuts_point(!spot || spot.section ? null : spot.bar);
 		writing.point(spot);
 	},
 	blocks: track.blocks,
@@ -403,9 +407,15 @@ function show_sections(): void
 		session.now();
 
 	/* 1. the two pictures of them, and the keys */
+	const roles = search.roles(), letters = search.letters();
+
 	track.set_sections(
-		["sections", "notes"].includes(steps.now()) ? cuts : null);
-	board.set_sections(timing, is_said ? cuts : null, search.letters());
+		["sections", "notes"].includes(steps.now()) ? cuts : null, roles);
+	board.set_sections(timing, is_said ? cuts : null, cuts.map((_, i) =>
+		({ letter: letters[i] ?? "", role: roles[i] })));
+	/* the song's form in a line: neighbours with one name are one */
+	by_id("form").textContent = !is_said ? "" : roles.filter(
+		(role, i) => role !== "" && role !== roles[i - 1]).join(" > ");
 	/* found out while nobody waits for it */
 	if (is_said && ["sections", "notes"].includes(steps.now()))
 		void search.listen();

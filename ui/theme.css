@@ -573,6 +573,8 @@ body[data-page=sections] #track { height: 148px; }
 #bezel > span {
 	min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* intro > verse > chorus */
+#form { margin-left: 18px; color: var(--print); }
 #arrange { display: flex; gap: 6px; }
 /* what a click writes: beside the board it fills */
 #fill_bar { gap: 8px; white-space: nowrap; }

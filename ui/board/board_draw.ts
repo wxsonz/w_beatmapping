@@ -33,6 +33,7 @@ const WAVE_UNDER = 0.45;
 /* how strong a plate is: every second one less, and while it plays */
 const PLATE = [0.24, 0.13];
 const PLATE_PLAYS = 0.5;
+const PLATE_CHORUS = 0.38;
 /* the light: its sheet's size, px it reaches out, how far its colours are
  * apart at rest and at full speed, and its tail at full speed */
 const GLOW_SIZE = 64;
@@ -158,13 +159,17 @@ export function board_head_draw(g: CanvasRenderingContext2D, tile: t_tile,
 	g.restore();
 }
 
+/* the same letter: the same part again; `role`: what it is in the song's
+ * form. Either may be "" */
+export type t_part_name =
+	{ readonly letter: string; readonly role: string };
 export type t_tile_look =
 {
 	readonly at: t_moment;
 	/* which section, from 0 */
 	readonly index: number;
 	readonly plays: boolean;
-	readonly letter: string;
+	readonly part: t_part_name;
 	/* for each of its lines the part in sight and its wave; null: none is */
 	readonly seen: readonly (t_seen | null)[];
 	readonly written: t_written;
@@ -172,12 +177,23 @@ export type t_tile_look =
 };
 export type t_seen = { readonly part: t_part; readonly wave: t_outline };
 
+function plate_of(s: t_tile_look): number
+{
+	if (s.plays)
+		return PLATE_PLAYS;
+	return s.part.role === "chorus" ? PLATE_CHORUS : PLATE[s.index % 2];
+}
+
 export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 	s: t_tile_look, look: t_look): void
 {
 	const { rect, done } = s.at;
 	const is_row = board_is_row(tile);
 	const long = tile.bars === 1 ? "1 bar" : `${tile.bars} bars`;
+	const { role } = s.part;
+	/* a row is as long as it looks, a box has room for both */
+	const says = is_row ? role || long
+		: [role, long].filter((x) => x !== "").join(", ");
 
 	/* 1. the plate and its head, as large as it is on its way */
 	g.save();
@@ -187,15 +203,15 @@ export function board_tile_draw(g: CanvasRenderingContext2D, tile: t_tile,
 	g.rect(0, 0, tile.w, tile.h);
 	g.clip();
 	g.fillStyle = look.beat;
-	g.globalAlpha = s.plays ? PLATE_PLAYS : PLATE[s.index % 2];
+	g.globalAlpha = plate_of(s);
 	g.fillRect(0, 0, tile.w, tile.h);
 	g.globalAlpha = 0.95;
 	g.fillRect(0, 0, is_row ? ROW_HEAD - 6 : tile.w,
 		is_row ? tile.h : TOP_HEAD - 4);
 	/* 2. what is on it comes in as it lands */
 	g.globalAlpha = done ** 3;
-	draw_name(g, tile, { index: s.index, says: long }, look);
-	draw_letter(g, tile, s.letter, look);
+	draw_name(g, tile, { index: s.index, says }, look);
+	draw_letter(g, tile, s.part.letter, look);
 	tile.lines.forEach((line, i) =>
 	{
 		const seen = s.seen[i];

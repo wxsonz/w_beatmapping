@@ -6,6 +6,8 @@ import type { t_timing } from "../../shared/index.ts";
 export { sections_find } from "./sections_find.ts";
 export type { t_sections_ask, t_sections_found } from "./sections_find.ts";
 export { sections_letters } from "./sections_letters.ts";
+export { SECTION_ROLES, sections_roles } from "./sections_roles.ts";
+export type { t_heard, t_role } from "./sections_roles.ts";
 export type { t_alike } from "./sections_alike.ts";
 
 /* a section, until somebody says otherwise; and the longest to ask for */

@@ -23,7 +23,7 @@ import
 } from "./board_draw.ts";
 import type
 {
-	t_glow, t_seen, t_song_bars, t_tile_look,
+	t_glow, t_part_name, t_seen, t_song_bars, t_tile_look,
 } from "./board_draw.ts";
 import
 {
@@ -69,7 +69,7 @@ type t_held =
 	timing: t_timing;
 	/* null: the song is not cut yet, the board is empty */
 	cuts: readonly number[] | null;
-	letters: readonly string[];
+	parts: readonly t_part_name[];
 	kind: t_arrangement;
 	layout: t_layout | null;
 	zoom: t_zoom;
@@ -93,6 +93,7 @@ type t_held =
 	frame: number;
 };
 
+export type { t_part_name } from "./board_draw.ts";
 export type t_board_calls =
 {
 	/* a hand that writes: a press, its drag, its end */
@@ -119,10 +120,10 @@ export type t_board_calls =
 export type t_board =
 {
 	readonly open: (song: t_song, peaks: t_peaks) => void;
-	/* null: not cut yet. The first cuts fall, later ones slide. `letters`:
-	 * which are the same part of the song, "" for one like none */
+	/* null: not cut yet. The first cuts fall, later ones slide. `parts`: what
+	 * each is called */
 	readonly set_sections: (timing: t_timing, cuts: readonly number[] | null,
-		letters: readonly string[]) => void;
+		parts: readonly t_part_name[]) => void;
 	/* all of them fall again */
 	readonly fall: () => void;
 	readonly arrange: (kind: t_arrangement) => void;
@@ -205,7 +206,7 @@ function tiles_of(canvas: HTMLCanvasElement, h: t_held, now_ms: number,
 			|| y + high <= 0 || (at.done <= 0 && h.moves[i]?.is_fall))
 			return [];
 		return [{ tile, s: { at, index: i, plays: i === h.plays,
-			letter: h.letters[i] ?? "",
+			part: h.parts[i] ?? { letter: "", role: "" },
 			seen: tile.lines.map((line) => seen_of(canvas, h, tile, line)),
 			written: h.written, stamps } }];
 	});
@@ -312,14 +313,14 @@ function rows_of(h: t_held): number
 	return chart ? games_rows(chart.game, chart.keys) : 1;
 }
 
-/* where in the song a point of the window is, null beside the bars. While
- * notes are written a section's head stands for all of it */
+/* where in the song a point of the window is, null beside the bars. A
+ * section's head stands for all of it */
 function spot_at(h: t_held, x: number, y: number): t_spot | null
 {
 	if (!h.layout)
 		return null;
 	const at = { x: x + h.left, y: y + h.top };
-	const over = h.written.snap > 0 ? board_head_at(h.layout, at.x, at.y) : -1;
+	const over = board_head_at(h.layout, at.x, at.y);
 	const tile = h.layout.tiles[over];
 	const place = tile ? { tile: over, line: tile.lines[0] }
 		: board_line_at(h.layout, at.x, at.y);
@@ -398,7 +399,7 @@ export function board_create(
 {
 	const h: t_held = {
 		song: null, peaks: null, timing: { offset: 0, bpm: 120 }, cuts: null,
-		letters: [],
+		parts: [],
 		kind: "rows", layout: null, zoom: ZOOM_NONE, waves: new Map(),
 		written: BOARD_EMPTY, mark: null,
 		hand: { cursor: "", is_pen: false }, moves: [], left: 0, top: 0,
@@ -540,13 +541,13 @@ export function board_create(
 				zoom: ZOOM_NONE, mark: null });
 			redraw();
 		},
-		set_sections: (timing, cuts, letters) =>
+		set_sections: (timing, cuts, parts) =>
 		{
 			const is_first = h.cuts === null && cuts !== null;
 
-			if (String(letters) !== String(h.letters))
+			if (JSON.stringify(parts) !== JSON.stringify(h.parts))
 			{
-				h.letters = letters;
+				h.parts = parts;
 				tools.kept.forget();
 				redraw();
 			}

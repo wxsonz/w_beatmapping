@@ -8,7 +8,8 @@ const WORK: t_project = {
 	meta: { title: "a", artist: "b", creator: "c", tags: "", preview: 5 },
 	timing: { offset: -3, bpm: 151.5, tempos: [{ tick: 9, bpm: 1200 }],
 		meters: [{ bar: 2, num: 7, den: 8 }] },
-	cutting: { every: 8, own: [0, 4], is_said: true }, at: 0,
+	cutting: { every: 8, own: [0, 4], is_said: true,
+		names: { 0: "intro", 4: "chorus" } }, at: 0,
 	charts: [{ id: "x", game: "sdvx", name: "n", level: 3, keys: 8,
 		rules: {}, effects: [{ tick: 4, speed: 2, is_hot: true }],
 		notes: [games_note({ kind: "laser", at: 5, to: 9, lane: 7,
@@ -23,12 +24,14 @@ test("B1 there and back", () =>
 test("B2 what is broken is left out, the rest is kept", () =>
 {
 	const text = project_pack(WORK).replace(`"kind":"laser"`, `"kind":"x"`)
-		.replace(`"bpm":151.5`, `"bpm":"fast"`);
+		.replace(`"bpm":151.5`, `"bpm":"fast"`)
+		.replace(`"0":"intro"`, `"0":"noise"`);
 	const back = project_unpack(text)!;
 
 	assert.equal(back.charts[0].notes.length, 0);
 	assert.equal(back.timing.bpm, 120);
 	assert.equal(back.meta.title, "a");
+	assert.deepEqual(back.cutting.names, { 4: "chorus" });
 	assert.equal(project_unpack(`{"w_oditor":1}`)!.charts.length, 0);
 });
 

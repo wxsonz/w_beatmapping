@@ -14,6 +14,7 @@ Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?*
    - a tool on each mouse button: don and ka, tap and hold, circle and slider; a right click on a tool puts it on the right button. The same note again takes it away
    - drag to paint, along a line or straight down over many sections; **snap** (or Alt+wheel) says how many parts of a beat; Shift is one big note
    - a click on a section's number fills it, a note on every beat; **the section** and **the song** do that from any place (A)
+   - each section is called what it is in the song's form (intro, verse, break, chorus, outro), a guess that a click on its number changes
    - sections that sound alike have the same letter: **reuse patterns** (Ctrl+Shift+D) copies a written one to the empty ones with its letter, to be varied from there
    - **select** (S, or hold Ctrl): click, box, Shift adds; drag, stretch; copy, paste, copy after, flip. The middle button plays from there
    - the details: exact numbers for notes; tempo, meter, note speed and kiai from the playhead on

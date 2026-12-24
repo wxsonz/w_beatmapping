@@ -6,6 +6,7 @@ import
 	SECTION_BARS, SECTION_BARS_MOST, sections_bars, sections_every,
 	sections_move, sections_toggle,
 } from "../../core/sections/index.ts";
+import type { t_role } from "../../core/sections/index.ts";
 import { timing_clean } from "../../core/timing/index.ts";
 import type
 {
@@ -20,6 +21,8 @@ type t_cutting =
 	readonly own: readonly number[] | null;
 	/* somebody or the search said how */
 	readonly is_said: boolean;
+	/* what somebody called the section that starts at a bar */
+	readonly names?: Readonly<Record<number, t_role>>;
 };
 
 /* all that is saved, and all that can be taken back */
@@ -83,6 +86,7 @@ export type t_session_owner =
 	/* `i`: which of the cuts */
 	readonly move_cut: (i: number, bar: number) => void;
 	readonly set_cuts: (cuts: readonly number[]) => void;
+	readonly name_cut: (bar: number, role: t_role) => void;
 	/* the same length for all */
 	readonly cut_every: (bars: number) => void;
 	/* a chart more, worked on from now on */
@@ -174,13 +178,15 @@ export function session_create(
 		tell();
 		return one.what;
 	};
-	const cut = (own: readonly number[] | null, every: number): void =>
+	const cut = (own: readonly number[] | null, every: number,
+		names = h.work.cutting.names): void =>
 	{
 		const was = h.work.cutting;
 
 		if (!was.is_said || every !== was.every
 			|| String(own ?? "all") !== String(was.own ?? "all"))
-			set("the sections", { cutting: { own, every, is_said: true } });
+			set("the sections", { cutting:
+				{ ...was, own, every, is_said: true, ...names && { names } } });
 		else
 			tell();
 	};
@@ -218,9 +224,23 @@ export function session_create(
 		{
 			const { song, timing, cuts } = h.seen;
 
-			if (song)
-				cut(sections_move(cuts, i, bar, sections_bars(
-					timing, song.rate, song.mono.length)), every_now());
+			if (!song)
+				return;
+			const own = sections_move(cuts, i, bar,
+				sections_bars(timing, song.rate, song.mono.length));
+			const { [cuts[i]]: name, ...others } =
+				h.work.cutting.names ?? {};
+
+			/* its name goes along */
+			cut(own, every_now(),
+				name ? { ...others, [own[i]]: name } : undefined);
+		},
+		name_cut: (bar, role) =>
+		{
+			const was = h.work.cutting;
+
+			set("a section's name", { cutting:
+				{ ...was, names: { ...was.names, [bar]: role } } });
 		},
 		set_cuts: (cuts) => cut(cuts, every_now()),
 		cut_every: (each) => cut(null, Number.isFinite(each)

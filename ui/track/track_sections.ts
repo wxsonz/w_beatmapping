@@ -15,6 +15,8 @@ export type t_sections =
 	readonly view: t_view;
 	/* the bars they start at */
 	readonly cuts: readonly number[];
+	/* what each is in the song's form, "": nobody knows */
+	readonly roles: readonly string[];
 	/* what a click would cut or join; null: nothing */
 	readonly mark: t_mark | null;
 	/* the ribbon is lit: not in the dark half of a blink */
@@ -25,9 +27,8 @@ type t_size = { readonly w: number; readonly h: number };
 /* how strong a block is, every second one less, and its shade on the wave */
 const BLOCK = [0.95, 0.6];
 const SHADE = 0.1;
-/* room a block's words need, px: its number, its length too */
+/* room a block's number needs, px */
 const NUMBER_PX = 26;
-const LENGTH_PX = 104;
 
 function bar_x(s: t_sections, bar: number): number
 {
@@ -101,9 +102,12 @@ export function track_sections_draw(g: CanvasRenderingContext2D,
 		if (to - from > NUMBER_PX)
 			g.fillText(String(i + 1), from + 8, TAG.top + 16.5);
 		g.globalAlpha = 0.75;
-		if (to - from > LENGTH_PX)
-			g.fillText(long === 1 ? "1 bar" : `${long} bars`,
-				from + 42, TAG.top + 16.5);
+		const says = s.roles[i] || (long === 1 ? "1 bar" : `${long} bars`);
+
+		const after = 18 + g.measureText(String(i + 1)).width;
+
+		if (to - from > after + 8 + g.measureText(says).width)
+			g.fillText(says, from + after, TAG.top + 16.5);
 		g.globalAlpha = 1;
 	});
 	/* 2. the cuts, and where the next one would go */

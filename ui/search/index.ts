@@ -3,9 +3,9 @@
 // by then.
 import
 {
-	sections_bars, sections_letters,
+	sections_bars, sections_letters, sections_roles,
 } from "../../core/sections/index.ts";
-import type { t_alike } from "../../core/sections/index.ts";
+import type { t_heard, t_role } from "../../core/sections/index.ts";
 import { SURE } from "../../shared/index.ts";
 import type { t_song, t_tempo_result, t_timing } from "../../shared/index.ts";
 import type { t_board } from "../board/index.ts";
@@ -41,6 +41,9 @@ export type t_search =
 	 * each section by it, "" for one that never comes back */
 	readonly listen: () => Promise<void>;
 	readonly letters: () => string[];
+	/* what part of the song's form each section is: as somebody said, else as
+	 * it sounds; "" while nobody knows */
+	readonly roles: () => (t_role | "")[];
 	/* what the last search for a tempo came to */
 	readonly verdict: () => t_word;
 	readonly forget: () => void;
@@ -57,13 +60,14 @@ function verdict_of(found: t_tempo_result | null): t_word
 	return found.sure.beat < SURE ? "offbeat" : "detected";
 }
 
-/* what was heard, and in what; `alike` is empty when it could not be */
-type t_heard = { readonly song: t_song; readonly timing: t_timing;
-	readonly alike: t_alike };
+/* what was heard, and in what; empty when it could not be */
+type t_heard_in = { readonly song: t_song; readonly timing: t_timing;
+	readonly found: t_heard };
+const NOTHING: t_heard = { alike: [], sound: [] };
 
 export function search_create(p: t_search_parts): t_search
 {
-	const h: { verdict: t_word; is_busy: boolean; heard: t_heard | null } =
+	const h: { verdict: t_word; is_busy: boolean; heard: t_heard_in | null } =
 		{ verdict: "detected", is_busy: false, heard: null };
 	const { session, track } = p;
 	const is_open = (song: t_song): boolean => session.now().song === song;
@@ -105,7 +109,7 @@ export function search_create(p: t_search_parts): t_search
 		/* 4. it may be another song by now, or another page */
 		if (!is_open(song) || session.now().timing !== timing)
 			return;
-		h.heard = { song, timing, alike: found?.alike ?? [] };
+		h.heard = { song, timing, found: found ?? NOTHING };
 		session.grab();
 		if (cuts)
 		{
@@ -120,6 +124,14 @@ export function search_create(p: t_search_parts): t_search
 	};
 	const is_heard = (): boolean => h.heard?.song === session.now().song
 		&& h.heard?.timing === session.now().timing;
+	const now_heard = (): t_heard =>
+		(is_heard() ? h.heard?.found : null) ?? NOTHING;
+	const bars_now = (): number =>
+	{
+		const { song, timing } = session.now();
+
+		return song ? sections_bars(timing, song.rate, song.mono.length) : 1;
+	};
 	const listen = async (song: t_song): Promise<void> =>
 	{
 		/* 5. once for a song and its timing, and one at a time: when it is
@@ -133,7 +145,7 @@ export function search_create(p: t_search_parts): t_search
 
 		h.is_busy = false;
 		if (!is_heard())
-			h.heard = { song, timing, alike: found?.alike ?? [] };
+			h.heard = { song, timing, found: found ?? NOTHING };
 		p.heard();
 	};
 	const on_song = (search: (song: t_song) => Promise<void>) =>
@@ -148,13 +160,14 @@ export function search_create(p: t_search_parts): t_search
 	return {
 		tempo: on_song(tempo), sections: on_song(sections),
 		listen: on_song(listen),
-		letters: () =>
+		letters: () => sections_letters(
+			now_heard().alike, session.now().cuts, bars_now()),
+		roles: () =>
 		{
-			const { song, cuts, timing } = session.now();
+			const { cuts, cutting: { names } } = session.now();
+			const roles = sections_roles(now_heard(), cuts, bars_now());
 
-			return song && h.heard && is_heard()
-				? sections_letters(h.heard.alike, cuts,
-					sections_bars(timing, song.rate, song.mono.length)) : [];
+			return cuts.map((bar, i) => names?.[bar] ?? roles[i] ?? "");
 		},
 		verdict: () => h.verdict,
 		forget: () =>

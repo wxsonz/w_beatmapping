@@ -4,7 +4,7 @@
 Show the song as one track to move around in.
 
 ## Publishes
-- `track_create(canvas, scroll_bar, calls) -> t_track`: `open(song, peaks)`, `set_timing(t)`, `set_sections(cuts)`, `set_mark(mark)`, `set_hand(hand)`, `fit()`, `blink()`, `fail()`, `blocks()`, `show(sample)`, `set_head(sample, follow)`, `view()`
+- `track_create(canvas, scroll_bar, calls) -> t_track`: `open(song, peaks)`, `set_timing(t)`, `set_sections(cuts, roles)`, `set_mark(mark)`, `set_hand(hand)`, `fit()`, `blink()`, `fail()`, `blocks()`, `show(sample)`, `set_head(sample, follow)`, `view()`
 - `TRACE_ROUND_S`, `TRACE_DOT_S`, `TRACE_TAIL_S`, `TRACE_MIDDLE`: when and where the empty screen shows only the dot, for the page's tests
 
 ## Uses
@@ -21,7 +21,7 @@ Show the song as one track to move around in.
 - **B8** When a song is opened, then the same dot draws its waveform from left to right in 1.3 s; it can be used meanwhile.
 - **B9** When `calls.is_still()`, then the trace is a still line and a song is there at once.
 - **B10** When the zoom changes, then each kind of line (beat, bar, 2, 4, 8 bars, ...) and its numbers fade in with the room between its lines: no kind pops in, none is too dense to look at, and every 8th bar is the strongest.
-- **B11** When it is given sections, then a ribbon over the waveform shows a block for each with its number and length, and bar 1 cannot be dragged. Its cuts can be dragged from bar to bar anywhere on the strip if the hand `grabs_cuts`; then the cursor is `move_x`, else the hand's own. `set_mark` shows the cut or join a click would make over the whole height.
+- **B11** When it is given sections, then a ribbon over the waveform shows a block for each with its number and its role, or its length while that is not known, and bar 1 cannot be dragged. Its cuts can be dragged from bar to bar anywhere on the strip if the hand `grabs_cuts`; then the cursor is `move_x`, else the hand's own. `set_mark` shows the cut or join a click would make over the whole height.
 - **B12** When there is room between the samples, then each is a dot and the line between them gets finer and fainter; bar 1's line has a larger dot on the sample it starts at. An offset is always on a dot: there is nothing finer in the file.
 - **B13** When sections were found (`blink`), then the ribbon blinks three times, not when `is_still()`.
 - **B14** When a search failed (`fail`), then the dot draws a dizzy face that shakes its head for 2 s; it stands still when `is_still()`.

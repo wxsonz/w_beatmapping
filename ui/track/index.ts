@@ -64,6 +64,7 @@ type t_held =
 	/* the sections' first bars, null while they are not shown; and what a
 	 * click would do to them */
 	cuts: readonly number[] | null;
+	roles: readonly string[];
 	mark: t_mark | null;
 	hand: t_track_hand;
 	frame: number;
@@ -104,7 +105,8 @@ export type t_track =
 	readonly open: (song: t_song, peaks: t_peaks) => void;
 	readonly set_timing: (t: t_timing) => void;
 	/* the bars to show them from; null: bar 1 can be dragged instead */
-	readonly set_sections: (cuts: readonly number[] | null) => void;
+	readonly set_sections: (cuts: readonly number[] | null,
+		roles: readonly string[]) => void;
 	readonly set_mark: (mark: t_mark | null) => void;
 	readonly set_hand: (hand: t_track_hand) => void;
 	/* `follow`: turn the page when the head runs out of it */
@@ -134,7 +136,8 @@ function sections_of(h: t_held): t_sections | null
 {
 	return h.song && h.cuts && {
 		timing: h.timing, rate: h.song.rate, length: h.song.mono.length,
-		view: h.view, cuts: h.cuts, mark: h.mark, is_lit: h.is_lit,
+		view: h.view, cuts: h.cuts, roles: h.roles,
+		mark: h.mark, is_lit: h.is_lit,
 	};
 }
 
@@ -330,7 +333,7 @@ export function track_create(
 		song: null, peaks: null, timing: { offset: 0, bpm: 120 }, head: 0,
 		is_rolling: false,
 		view: { start: 0, per_px: 1 }, is_whole: true, drag: null, frame: 0,
-		cuts: null, mark: null,
+		cuts: null, roles: [], mark: null,
 		hand: { cursor: "", grabs_cuts: false },
 		opened_ms: 0, shown: 0, blink_ms: null, is_lit: true, fail_ms: null,
 		beam: track_beam_create(),
@@ -403,12 +406,14 @@ export function track_create(
 			h.timing = t;
 			redraw();
 		},
-		set_sections: (cuts) =>
+		set_sections: (cuts, roles) =>
 		{
-			if (cuts === h.cuts)
+			if (cuts === h.cuts && String(roles) === String(h.roles))
 				return;
+			/* what is held is let go only when it is no longer there */
+			h.drag = (cuts === null) === (h.cuts === null) ? h.drag : null;
+			h.roles = roles;
 			h.cuts = cuts;
-			h.drag = cuts ? h.drag : null;
 			redraw();
 		},
 		set_mark: (mark) =>

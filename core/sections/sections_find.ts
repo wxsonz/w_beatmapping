@@ -9,7 +9,8 @@ import
 {
 	SLOTS, sections_heard, sections_measure,
 } from "./sections_measure.ts";
-import type { t_alike } from "./sections_alike.ts";
+import { sections_sound } from "./sections_roles.ts";
+import type { t_heard } from "./sections_roles.ts";
 import type { t_sections_ask } from "./sections_measure.ts";
 
 export type { t_sections_ask } from "./sections_measure.ts";
@@ -101,9 +102,8 @@ function best_cuts(gain: readonly number[]): number[]
 	return cuts;
 }
 
-/* the bars to cut at, and how alike any two bars are */
-export type t_sections_found =
-	{ readonly cuts: number[]; readonly alike: t_alike };
+/* the bars to cut at, and what was heard */
+export type t_sections_found = t_heard & { readonly cuts: number[] };
 
 /* `all_bars`: how many the song has */
 export function sections_find(
@@ -112,9 +112,10 @@ export function sections_find(
 	const bars = sections_heard(s, all_bars);
 
 	if (bars === 0)
-		return { cuts: [0], alike: [] };
+		return { cuts: [0], alike: [], sound: [] };
 	/* 1. which bars are alike: by their tone, and by their notes too */
-	const { tone, notes, hits } = sections_measure(s, bars);
+	const measured = sections_measure(s, bars);
+	const { tone, notes, hits } = measured;
 	const middle = [...notes.flat()].sort((a, b) => a - b)[notes.length * 6];
 	const by_tone = sections_alike(tone);
 	const by_notes = sections_alike(notes.map((row) =>
@@ -132,6 +133,9 @@ export function sections_find(
 		hits_change(hits, bars), sections_repeats(by_both),
 	].map(against_usual);
 
-	return { alike: by_both, cuts: best_cuts(against_usual(clues[0].map(
-		(_, i) => sections_mean(clues.map((clue) => clue[i]))))) };
+	const gain = clues[0].map((_, i) =>
+		sections_mean(clues.map((clue) => clue[i])));
+
+	return { cuts: best_cuts(against_usual(gain)), alike: by_both,
+		sound: sections_sound(measured) };
 }
