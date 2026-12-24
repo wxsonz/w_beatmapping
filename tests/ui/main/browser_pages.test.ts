@@ -100,6 +100,16 @@ test("the game is asked for, then the song is cut", async () =>
 			"back", "next"]);
 	assert.equal(await cdp_eval(page,
 		`document.getElementById("next").disabled`), true);
+	/* what is not ready is dimmer, and says so when pointed at */
+	assert.deepEqual(await cdp_eval(page, `[...document.querySelectorAll(
+		"[data-game]")].filter((e) => !e.dataset.tip?.startsWith("WIP")
+			&& getComputedStyle(e.querySelector("svg")).opacity === "1")
+		.map((e) => e.dataset.game)`), ["taiko", "tja"]);
+	assert.deepEqual(await cdp_eval(page, `[...document.querySelectorAll(
+		"[data-game][data-tip^=WIP]")].filter((e) =>
+			getComputedStyle(e.querySelector("svg")).opacity < 0.5)
+		.map((e) => e.dataset.game)`),
+		["osu", "catch", "mania", "jubeat", "maimai", "sdvx"]);
 	/* 2. a game leads to the sections: 13 bars, so 8 and 5 */
 	await press(page, "[data-game=taiko]");
 	assert.deepEqual(await seen(page, nav),

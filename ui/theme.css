@@ -673,6 +673,11 @@ button:is(:hover, :focus-visible, [aria-pressed=true]) .shine {
 	filter: url(#tube); transition: opacity 0.15s;
 }
 .lights .full { fill: #fff; stroke: none; }
+/* a game that is not ready: dim until it is pointed at or chosen */
+#screen .lights .wip {
+	color: color-mix(in srgb, var(--screen-bar) 60%, var(--screen));
+}
+.lights .wip svg { opacity: 0.35; }
 #screen .lights button:is(:hover, :focus-visible, [aria-pressed=true]) {
 	color: #fff;
 }
