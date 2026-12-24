@@ -25,15 +25,23 @@ function wav_rate(b: Uint8Array): number
 	return 0;
 }
 
-/* the first packet: 1 "vorbis" version(4) channels(1) rate(4), or an Opus
- * head (Opus always plays at 48000) */
+/* every stream starts with a page of its own, a cover picture's too. The
+ * sound's holds: 1 "vorbis" version(4) channels(1) rate(4), or an Opus head
+ * (Opus always plays at 48000) */
 function ogg_rate(b: Uint8Array): number
 {
-	const at = 27 + (b[26] ?? 0);
+	for (let page = 0; is_text(b, page, "OggS");)
+	{
+		const sizes = b.subarray(page + 27, page + 27 + (b[page + 26] ?? 0));
+		const at = page + 27 + sizes.length;
 
-	if (is_text(b, at + 1, "vorbis"))
-		return u32_le(b, at + 12);
-	return is_text(b, at, "OpusHead") ? 48000 : 0;
+		if (is_text(b, at + 1, "vorbis"))
+			return u32_le(b, at + 12);
+		if (is_text(b, at, "OpusHead"))
+			return 48000;
+		page = at + sizes.reduce((x, y) => x + y, 0);
+	}
+	return 0;
 }
 
 /* the first MPEG frame after an ID3 tag */

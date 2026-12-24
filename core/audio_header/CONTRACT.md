@@ -8,7 +8,7 @@ Read the sample rate out of an audio file's bytes.
 
 ## Behaviours
 - **B1** When the file is one of those, then the rate in its header is the answer.
-- **B2** When an MP3 starts with an ID3 tag, then the tag is skipped (a cover picture holds bytes that look like a frame).
+- **B2** When a cover picture comes before the sound (an MP3's ID3 tag, a video stream in an Ogg), then it is skipped.
 - **B3** When the file is empty, cut short or something else, then the answer is 0, never a throw.
 
 ## Limits of this contract

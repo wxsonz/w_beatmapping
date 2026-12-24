@@ -116,7 +116,7 @@ body {
 }
 #bar h1 { margin: 0 4px 13px 0; font: 400 17px/1 var(--big); white-space: nowrap; }
 /* on a small screen the name is a badge of two lines: the keys need the room */
-@media (max-width: 1400px) {
+@media (max-width: 1500px) {
 	#bar h1 {
 		width: min-content; margin-bottom: 8px; white-space: normal;
 		font-size: 15px; line-height: 1.15;
@@ -790,9 +790,12 @@ body:not([data-page=timing]) #scroll { display: none; }
 		font-size: 0; gap: 0; padding: 0 9px;
 	}
 }
-@media (max-width: 1420px) {
+/* the control row stays one row: the song's name and the numbers give way */
+@media (max-width: 1700px) {
 	#name { width: 120px; }
 	#bar input[type=number] { width: 132px; font-size: 14.5px; }
+}
+@media (max-width: 1420px) {
 	button, .key { padding: 0 12px; }
 	#play { min-width: 86px; }
 	#bar { column-gap: 10px; }

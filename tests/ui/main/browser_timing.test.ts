@@ -79,7 +79,7 @@ test("a song is timed by itself, then by hand", async () =>
 		Number(((sample * 1000) / SONG.rate).toFixed(3)));
 	assert.equal(await value(page, "bpm"), SONG.bpm);
 	/* after a long intro it still fits its readout, on a small screen too */
-	for (const width of [1700, 1280])
+	for (const width of [1700, 1681, 1600, 1520, 1501, 1440, 1421, 1280])
 	{
 		await cdp_call(page.browser, "Emulation.setDeviceMetricsOverride",
 			{ width, height: 800, deviceScaleFactor: 1, mobile: false },
@@ -89,6 +89,12 @@ test("a song is timed by itself, then by hand", async () =>
 			offset.value = "12305.964";
 			return offset.scrollWidth <= offset.clientWidth;
 		})()`), `the offset is cut off at ${width}`);
+		/* and the control row is one row: its last key is beside its first */
+		assert.ok(await cdp_eval(page, `(() => {
+			const at = (id) => document.getElementById(id)
+				.getBoundingClientRect().bottom;
+			return Math.abs(at("detect") - at("undo")) < 20;
+		})()`), `the control row wraps at ${width}`);
 	}
 	/* 4. emptied: the old value comes back */
 	await cdp_eval(page, `const bpm = document.getElementById("bpm");
