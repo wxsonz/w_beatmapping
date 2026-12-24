@@ -9,7 +9,8 @@ import { cdp_call, cdp_click, cdp_eval, cdp_wait } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import
 {
-	load_again, open_page, open_song, page_dir, pick_file, use_browser,
+	load_again, open_page, open_song, page_dir, pick_file, pick_game,
+	use_browser,
 } from "./song_page.ts";
 
 use_browser();
@@ -38,7 +39,7 @@ async function write_all(page: t_page): Promise<void>
 	await press(page, "#next");
 	for (const game of GAMES_HERE)
 	{
-		await press(page, `[data-game=${game}]`);
+		await pick_game(page, game);
 		await press(page, "#next");
 		await type_key(page, "Home");
 		await type_key(page, "Enter");
@@ -54,7 +55,7 @@ test("what was done is there after the page is loaded again", async () =>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=tja]");
+	await pick_game(page, "tja");
 	await press(page, "#next");
 	await type_key(page, "Digit2");
 	await type_key(page, "Enter");
@@ -185,7 +186,7 @@ test("B5 a folder keeps up with what is written", async () =>
 	await cdp_eval(page, `window.showDirectoryPicker = () =>
 		navigator.storage.getDirectory()`);
 	await press(page, "#next");
-	await press(page, "[data-game=osu]");
+	await pick_game(page, "osu");
 	await press(page, "#next");
 	await type_key(page, "Home");
 	await type_key(page, "Enter");
@@ -217,7 +218,7 @@ test("B7 a new song is called what its file says", async () =>
 	await cdp_wait(page, `document.body.classList.contains("has-song")
 		&& !document.getElementById("next").disabled`);
 	await press(page, "#next");
-	await press(page, "[data-game=osu]");
+	await pick_game(page, "osu");
 	await press(page, "#next");
 	await press(page, "#next");
 	assert.deepEqual(await cdp_eval(page, `["title", "artist"].map((id) =>

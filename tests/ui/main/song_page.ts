@@ -89,6 +89,15 @@ export async function open_song(): Promise<t_page>
 	return page;
 }
 
+/* a game is chosen; one that is not ready asks first, and gets a yes */
+export async function pick_game(page: t_page, game: string): Promise<void>
+{
+	await cdp_eval(page, `(() => {
+		document.querySelector("[data-game=${game}]").click();
+		if (document.getElementById("wip").open)
+			document.getElementById("wip_yes").click(); })()`);
+}
+
 /* the page has slid in: before that nothing is where it will be */
 export async function still(page: t_page): Promise<void>
 {

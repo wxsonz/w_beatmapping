@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cdp_call, cdp_eval } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { open_song, use_browser } from "./song_page.ts";
+import { open_song, pick_game, use_browser } from "./song_page.ts";
 
 use_browser();
 
@@ -68,7 +68,7 @@ test("every page: named, large enough, inside a small window", async () =>
 	await check(page, "timing");
 	await press(page, "#next");
 	await check(page, "game");
-	await press(page, "[data-game=sdvx]");
+	await pick_game(page, "sdvx");
 	await press(page, "#next");
 	await check(page, "notes");
 	/* 2. the marks have no picture: their words must be there */

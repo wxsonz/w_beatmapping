@@ -5,7 +5,7 @@ import { cdp_call, cdp_drag, cdp_eval, cdp_wait } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import
 {
-	load_again, open_song, still, use_browser,
+	load_again, open_song, pick_game, still, use_browser,
 } from "./song_page.ts";
 
 use_browser();
@@ -43,7 +43,7 @@ async function open_notes(): Promise<t_page>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=taiko]");
+	await pick_game(page, "taiko");
 	await press(page, "#next");
 	await still(page);
 	return page;
@@ -88,7 +88,7 @@ test("the length of 8 past the question, and a chart for each game",
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=tja]");
+	await pick_game(page, "tja");
 	await press(page, "#next");
 	assert.deepEqual(await cdp_eval(page, `[document.body.dataset.page,
 		document.getElementById("count").value,
@@ -101,12 +101,12 @@ test("the length of 8 past the question, and a chart for each game",
 		.map((one) => one.textContent)`;
 
 	await press(page, "#game");
-	await press(page, "[data-game=maimai]");
+	await pick_game(page, "maimai");
 	assert.deepEqual(await cdp_eval(page, charts), ["maimai: EXPERT"]);
 	await press(page, "#next");
 	await type_key(page, "Digit3");
 	await press(page, "#game");
-	await press(page, "[data-game=osu]");
+	await pick_game(page, "osu");
 	assert.deepEqual(await cdp_eval(page, charts),
 		["maimai: EXPERT", "osu!: Insane"]);
 	assert.deepEqual(page.errors, []);
@@ -117,7 +117,7 @@ test("every tool has its own pointer, on its key too", async () =>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=taiko]");
+	await pick_game(page, "taiko");
 	await press(page, "#keep");
 	const seen = new Set<string>();
 
@@ -393,7 +393,7 @@ test("a pattern is used again in the sections that sound alike", async () =>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=taiko]");
+	await pick_game(page, "taiko");
 	await press(page, "#keep");
 	await cdp_eval(page, `(() => {
 		const every = document.getElementById("every");

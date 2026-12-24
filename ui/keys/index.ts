@@ -43,6 +43,14 @@ export function keys_is_typing(on: EventTarget | null): boolean
 		|| on instanceof HTMLSelectElement;
 }
 
+/* Space is no part of a number, and a list opens with Alt+down as well: there
+ * it plays, as everywhere */
+function is_spare(on: EventTarget | null, code: string): boolean
+{
+	return code === "Space" && (on instanceof HTMLSelectElement
+		|| on instanceof HTMLInputElement && on.type === "number");
+}
+
 /* the key's row, null when it is none of ours. Not while something is typed,
  * and a key that presses a button does that */
 export function keys_find(table: readonly t_key[], e: KeyboardEvent,
@@ -55,7 +63,9 @@ export function keys_find(table: readonly t_key[], e: KeyboardEvent,
 	const is_sliding = on instanceof HTMLInputElement && on.type === "range"
 		&& e.code.startsWith("Arrow");
 
-	if (keys_is_typing(on) || is_pressing || is_sliding || e.altKey)
+	const is_typing = keys_is_typing(on) && !is_spare(on, e.code);
+
+	if (is_typing || is_pressing || is_sliding || e.altKey)
 		return null;
 	/* 2. the first row that fits */
 	return table.find((k) => k.code === e.code

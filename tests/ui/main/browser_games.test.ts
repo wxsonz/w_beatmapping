@@ -6,7 +6,7 @@ import { GAME_IDS, GAMES } from "../../../core/games/index.ts";
 import type { t_game } from "../../../shared/index.ts";
 import { cdp_call, cdp_drag, cdp_eval } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
-import { open_song, still, use_browser } from "./song_page.ts";
+import { open_song, pick_game, still, use_browser } from "./song_page.ts";
 
 use_browser();
 
@@ -46,7 +46,7 @@ async function open_game(game: t_game): Promise<t_page>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, `[data-game=${game}]`);
+	await pick_game(page, game);
 	await press(page, "#next");
 	await still(page);
 	return page;
@@ -226,7 +226,7 @@ test("another game with the pointer on the board: the old note is gone",
 	await type_key(page, "Enter");
 	await press(page, "#back");
 	await press(page, "#back");
-	await press(page, "[data-game=catch]");
+	await pick_game(page, "catch");
 	await press(page, "#next");
 	await still(page);
 	assert.equal(await cdp_eval(page, "document.body.dataset.page"), "notes");

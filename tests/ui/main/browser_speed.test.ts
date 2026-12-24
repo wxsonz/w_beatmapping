@@ -13,7 +13,7 @@ import { cdp_call, cdp_eval, cdp_wait } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import
 {
-	SONG, open_page, open_song, page_dir, pick_file, use_browser,
+	SONG, open_page, open_song, page_dir, pick_file, pick_game, use_browser,
 } from "./song_page.ts";
 
 use_browser();
@@ -233,7 +233,7 @@ test("every page rests: no frame while nothing changes", async () =>
 
 	await rests("timing");
 	await press(page, "#next");
-	await press(page, "[data-game=sdvx]");
+	await pick_game(page, "sdvx");
 	await press(page, "#next");
 	await rests("notes");
 	await press(page, "#next");

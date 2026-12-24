@@ -11,7 +11,7 @@ import { board_create } from "./board/index.ts";
 import type { t_arrangement } from "./board/index.ts";
 import { charts_bar_create } from "./charts_bar/index.ts";
 import { cutting_create } from "./cutting/index.ts";
-import { dialog_create } from "./dialog/index.ts";
+import { dialog_ask, dialog_create } from "./dialog/index.ts";
 import { files_desk_create, files_out_create } from "./files_desk/index.ts";
 import type { t_folder, t_opened } from "./files_desk/index.ts";
 import { keys_find, keys_is_typing, keys_list } from "./keys/index.ts";
@@ -609,6 +609,23 @@ const help = dialog_create(by_id("help"), by_id("help_key"));
 
 dialog_create(by_id("options"), by_id("options_key"));
 
+const ask_wip = dialog_ask(by_id("wip"), by_id("wip_yes"));
+
+/* a game that is not ready is asked about, until there is a chart for it */
+function press_game(key: HTMLButtonElement): void
+{
+	const game = key.dataset.game as t_game;
+	const is_known = session.now().charts.some((c) => c.game === game);
+
+	if (!key.classList.contains("wip") || is_known)
+	{
+		pick_game(game);
+		return;
+	}
+	by_id("wip_title").textContent = `${GAMES[game].name} is not ready yet`;
+	ask_wip(() => pick_game(game));
+}
+
 /* what the keyboard does on the page shown; the help lists the same */
 function key_table(): t_key[]
 {
@@ -665,6 +682,8 @@ file.addEventListener("change", () =>
 	/* the same file again is a change too */
 	file.value = "";
 });
+/* chosen or not, Space plays then, and does not ask for a file again */
+on("file", () => file.blur());
 document.addEventListener("dragover", (e) => e.preventDefault());
 document.addEventListener("drop", (e) =>
 {
@@ -691,8 +710,7 @@ strip_create({
 for (const key of search_keys)
 	key.addEventListener("click", () => void search.sections());
 for (const key of game_keys)
-	key.addEventListener("click",
-		() => pick_game(key.dataset.game as t_game));
+	key.addEventListener("click", () => press_game(key));
 band_create(by_id("band"), [by_id("stage"), by_id("board")],
 	writing.pen.is_band);
 tip_create(document.documentElement, by_id("tip"));
@@ -756,13 +774,14 @@ window.addEventListener("blur", () =>
 	writing.key_up(null);
 });
 /* a key pressed with the pointer keeps no focus: Space plays, and does not
- * press it again. "forget" keeps it: it asks "sure?" until it is left */
+ * press it again. "forget" keeps it: it asks "sure?" until it is left. Before
+ * the key does anything: a window it opens gives the focus back when closed */
 document.addEventListener("click", (e) =>
 {
 	if (e.detail > 0 && e.target instanceof Element)
 		e.target.closest<HTMLElement>(
 			"button:not(dialog *, #recents *)")?.blur();
-});
+}, { capture: true });
 /* closing: what is not saved yet is, and only what cannot be is asked for */
 document.addEventListener("visibilitychange", () =>
 {

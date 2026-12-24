@@ -8,7 +8,7 @@ import
 import type { t_page } from "../cdp.ts";
 import
 {
-	SONG, TRACK, open_song, still, use_browser, value,
+	SONG, TRACK, open_song, pick_game, still, use_browser, value,
 } from "./song_page.ts";
 
 use_browser();
@@ -110,8 +110,17 @@ test("the game is asked for, then the song is cut", async () =>
 			getComputedStyle(e.querySelector("svg")).opacity < 0.5)
 		.map((e) => e.dataset.game)`),
 		["osu", "catch", "mania", "jubeat", "maimai", "sdvx"]);
+	/* and asks before it is chosen: a no changes nothing */
+	const wip = `document.getElementById("wip").open`;
+
+	await press(page, "[data-game=osu]");
+	assert.equal(await cdp_eval(page, wip), true);
+	await press(page, "#wip [data-close]");
+	assert.deepEqual([await cdp_eval(page, wip), await cdp_eval(page,
+		`document.body.dataset.page`), await cdp_eval(page,
+		`document.getElementById("next").disabled`)], [false, "game", true]);
 	/* 2. a game leads to the sections: 13 bars, so 8 and 5 */
-	await press(page, "[data-game=taiko]");
+	await pick_game(page, "taiko");
 	assert.deepEqual(await seen(page, nav),
 		["every", "find", "auto", "keep", "back", "next"]);
 	assert.equal(await cdp_eval(page,
@@ -174,7 +183,7 @@ test("the sections' tools: a length, a search, cuts by ear", async () =>
 	const page = await open_song();
 
 	await press(page, "#next");
-	await press(page, "[data-game=tja]");
+	await pick_game(page, "tja");
 	await cdp_eval(page, `document.getElementById("every_field").dispatchEvent(
 		new WheelEvent("wheel", { deltaY: 100, cancelable: true }))`);
 	assert.deepEqual([await value(page, "every"), await count(page)], [4, 4]);
@@ -220,7 +229,7 @@ test("auto sectionize: they fall, are arranged, and play", async () =>
 			setTimeout(() => r(window.frames_run - from), ${ms}); })`);
 
 	await press(page, "#next");
-	await press(page, "[data-game=osu]");
+	await pick_game(page, "osu");
 	await press(page, "#auto");
 	await cdp_wait(page, `document.body.classList.contains("is-cut")`, 5000);
 	assert.ok(await frames(500) > 5);
@@ -296,7 +305,7 @@ test("the questions dance on the song's beats, and end", async () =>
 	await cdp_eval(page, knock);
 	assert.ok(await apart(150) < 45);
 	/* 3. the next question dances too, and an answer ends it */
-	await press(page, "[data-game=osu]");
+	await pick_game(page, "osu");
 	const more = `document.querySelector("#prompt .haze").getAnimations()`;
 
 	assert.equal(await cdp_eval(page, `${more}.length`), 1);
@@ -312,7 +321,7 @@ test("sections have names, and a press on one gives it another", async () =>
 	const form = `document.getElementById("form").textContent`;
 
 	await press(page, "#next");
-	await press(page, "[data-game=taiko]");
+	await pick_game(page, "taiko");
 	await press(page, "#keep");
 	await cdp_wait(page, `${form} !== ""`);
 	await still(page);
