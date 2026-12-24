@@ -67,7 +67,8 @@ export function timing_bar_create(f: t_timing_fields,
 		const is_offset = is_bpm && held.offset === found.offset;
 
 		mark_show(f.bpm.mark, is_bpm ? found.sure!.bpm : null);
-		mark_show(f.offset_ms.mark, is_offset ? found.sure!.beat : null);
+		mark_show(f.offset_ms.mark, is_offset
+			? found.sure!.beat * found.sure!.bar : null);
 	};
 
 	/* 1. what is typed or rolled is asked for */

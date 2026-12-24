@@ -11,7 +11,7 @@ To share it: a push to `main` puts it on GitHub Pages (`.github/workflows/pages.
 
 ## What works
 Drop a song, a chart, or both. Five pages, **next** and **back** turn them; **?** lists every key of the page.
-1. **Timing**: the BPM and the first beat are found, each with how sure it is; drag BAR 1, type or roll the numbers
+1. **Timing**: the BPM and bar 1 are found, each with how sure it is; drag BAR 1, type or roll the numbers
 2. **Game**: a song can have charts for several games. Only osu!taiko and TJA partly work so far; the others can be tried, but are dimmed, marked WIP, and ask first
 3. **Sections**: **auto sectionize**, 8 bars each, or cut by hand with listen, cut and join
 4. **Notes**: the game's own view, the whole song beside or under it, and the details of what is selected

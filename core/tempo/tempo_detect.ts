@@ -272,7 +272,7 @@ function sound_start(curve: Float32Array): number
 }
 
 export type t_found =
-{ bpm: number; beat_s: number; sure: t_tempo_sure };
+{ bpm: number; beat_s: number; sure: Omit<t_tempo_sure, "bar"> };
 
 /* null when nothing repeats */
 export function tempo_find(o: t_onsets): t_found | null

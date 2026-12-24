@@ -14,6 +14,7 @@ One row per field more than one folder reads. Change the row with the field.
 | `t_game` | `osu`, `taiko`, `catch`, `mania`, `tja`, `jubeat`, `maimai`, `sdvx` | - | ui/session | core/games, everything that shows notes | the game the chart is for |
 | `t_tempo_result` | object | - | core/tempo | ui/song_worker, main | the timing found, or the code `tempo-no-beat` |
 | `t_tempo_sure.bpm`, `.beat` | number | chance 0..1 | core/tempo | timing_bar, main | how likely the BPM is the charted one, and the offset on the beat and not half a beat off |
+| `t_tempo_sure.bar` | number | chance 0..1 | core/tempo | timing_bar, search | how likely bar 1 starts on the beat a charter would start it on |
 | `t_tempo_sure.doubt` | `t_tempo_doubt`: `double`, `half`, `changes` | - | core/tempo | main | what the BPM could be instead |
 | `SURE` | number | chance | shared | timing_bar, main | from here on a chance is called sure (0.9) |
 | `BPM_LO`, `BPM_HI` | number | BPM | shared | timing, timing_bar | the tempo range that can be set (10..1000) |

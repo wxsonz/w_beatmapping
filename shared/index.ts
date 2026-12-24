@@ -34,9 +34,11 @@ export type t_tempo_doubt = "double" | "half" | "changes";
 
 export type t_tempo_sure =
 {
-	/* chances, 0..1, that a charter would write the same */
+	/* chances, 0..1, that a charter would write the same: the BPM, which half
+	 * of a beat is the beat, and which beat starts a bar */
 	readonly bpm: number;
 	readonly beat: number;
+	readonly bar: number;
 	readonly doubt: t_tempo_doubt;
 };
 

@@ -21,4 +21,4 @@ On 159 charted songs whose tempo and beat were right:
 | 30% | 81% | 5 |
 | 50% | 78% | 17 |
 
-The songs that miss start with a pickup, or on another beat than the first: which beat starts a bar is still not looked for.
+The songs that miss start with a pickup, or on another beat than the first: which beat starts a bar was not looked for then. It is now: decisions/020.

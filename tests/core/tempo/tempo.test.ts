@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tempo_detect } from "../../../core/tempo/index.ts";
+import { bar_song } from "../../bar_song.ts";
 import { click_song } from "../../click_song.ts";
 import { hat_song } from "../../hat_song.ts";
 
@@ -39,6 +40,22 @@ test("B6 loud hats between the beats are not the beat", () =>
 	assert.ok(Math.abs(off_ms) < 15, `first beat ${off_ms} ms off`);
 	assert.ok(r.sure.beat > 0.9);
 });
+
+for (const [pickup, early] of [[0, 0], [2, 0], [1, 0], [3, 0.5], [2, 0.5]])
+{
+	test(`B8 bar 1 after ${pickup} beats, chords ${early} early`, () =>
+	{
+		const song = { bpm: 125, first_s: 0.7, rate: 44100, secs: 50, pickup,
+			early };
+		const r = tempo_detect({ mono: bar_song(song), rate: song.rate });
+
+		assert.ok(r.ok);
+		assert.equal(r.timing.bpm, 125);
+		const beats = (r.timing.offset / song.rate - song.first_s) * 125 / 60;
+
+		assert.ok(Math.abs(beats - pickup) < 0.1, `${beats} beats after`);
+	});
+}
 
 test("B7 a tempo that changes is not sure", () =>
 {

@@ -10,6 +10,7 @@ export const WORDS =
 	"half": "check it by ear: the BPM could be half that",
 	"changes": "check it by ear: the tempo seems to change in this song",
 	"offbeat": "check it by ear: BAR 1 could be half a beat off",
+	"bar": "check it by ear: BAR 1 could be on another beat of the bar",
 	"tempo-no-beat": "no beat found: type the BPM,"
 		+ " drag BAR 1 to the first beat",
 	"worker-failed": "the detector could not start: reload the page",

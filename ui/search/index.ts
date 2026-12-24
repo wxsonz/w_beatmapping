@@ -57,7 +57,9 @@ function verdict_of(found: t_tempo_result | null): t_word
 		return found.code;
 	if (found.sure.bpm < SURE)
 		return found.sure.doubt;
-	return found.sure.beat < SURE ? "offbeat" : "detected";
+	if (found.sure.beat < SURE)
+		return "offbeat";
+	return found.sure.bar < SURE ? "bar" : "detected";
 }
 
 /* what was heard, and in what; empty when it could not be */
