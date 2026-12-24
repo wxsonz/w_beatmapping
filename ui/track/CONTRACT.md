@@ -11,7 +11,7 @@ Show the song as one track to move around in.
 - `core/peaks/`, `core/timing/`; asks for changes through `calls` (`set_offset`, `click`, `point`, `grab_cut`, `move_cut`), never makes them (FLOW-2); `calls.look` (`t_look`) is every colour it draws with
 
 ## Behaviours
-- **B1** When bar 1's line or its tag is dragged, then the new offset is asked for at every move; one pixel is `per_px` samples.
+- **B1** When bar 1's line or its tag is dragged, then the new offset is asked for at every move; one pixel is `per_px` samples. Within 9 px of a resting playhead it is exactly on it, unless Shift is held; on it, its tag has the playhead's colour.
 - **B2** When the track is dragged elsewhere, the wheel turned or the bar moved, then the view scrolls and the timing stays.
 - **B3** When Ctrl is held with the wheel, then it zooms, from the whole song to 20 px a sample, and the sample under the pointer stays there.
 - **B4** When the track is clicked, then `click` gets that sample; a press that moved, in any direction, is not a click.

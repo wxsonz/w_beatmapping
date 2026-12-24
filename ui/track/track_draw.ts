@@ -177,6 +177,9 @@ function draw_beats(
 
 	g.fillStyle = look.one;
 	g.fillRect(Math.round(x) - 1, 0, 3, size.h);
+	/* its tag has the playhead's colour while it is on it */
+	if (Math.abs(s.timing.offset - s.head) < 1)
+		g.fillStyle = look.head;
 	g.fillRect(Math.round(x), TAG.top, TAG.width, TAG.height);
 	g.fillStyle = look.back;
 	g.fillText("BAR 1", x + 8, TAG.top + 16.5);

@@ -572,6 +572,11 @@ function undo(is_redo: boolean): void
 	tell(what ? `${words[0]}: ${what}` : words[1]);
 }
 
+function bar_one_here(): void
+{
+	session.set_timing({ offset: player.head() });
+}
+
 function toggle_panel(): void
 {
 	const is_gone = document.body.classList.toggle("no-panel");
@@ -614,7 +619,7 @@ function key_table(): t_key[]
 		{ pages: ["timing"], code: "ArrowRight", repeats: true,
 			says: "one beat back or on", does: () => step_beat(1) },
 		{ pages: ["timing"], code: "Enter", says: "bar 1 at the playhead",
-			does: () => session.set_timing({ offset: player.head() }) },
+			does: bar_one_here },
 		...cutting.keys, ...writing.keys(),
 	];
 }
@@ -647,6 +652,7 @@ document.addEventListener("drop", (e) =>
 	void desk.open([...e.dataTransfer?.files ?? []]);
 });
 on("detect", () => void search.tempo());
+on("here", bar_one_here);
 play.addEventListener("click", toggle_play);
 speed.addEventListener("change",
 	() => player.set_speed(Number(speed.value)));

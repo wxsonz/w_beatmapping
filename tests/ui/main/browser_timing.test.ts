@@ -1,7 +1,10 @@
 // In a real browser: the timing found, dragged, zoomed, typed and rolled.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cdp_call, cdp_drag, cdp_eval, cdp_wait } from "../cdp.ts";
+import
+{
+	cdp_call, cdp_click, cdp_drag, cdp_eval, cdp_wait,
+} from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import { SONG, TRACK, open_song, use_browser, value } from "./song_page.ts";
 
@@ -211,5 +214,43 @@ test("the wheel and the strip step the BPM and the offset", async () =>
 
 	await cdp_drag(page, [x, y], [x, y - 20]);
 	assert.ok(Math.abs(await value(page, "bpm") - was - 4) < 1e-6);
+	assert.deepEqual(page.errors, []);
+});
+
+test("bar 1 snaps to the playhead, dragged near it or by one key", async () =>
+{
+	/* 1. a click puts the playhead somewhere; bar 1 dragged near is on it */
+	const page = await open_song();
+	const offset_smp = async (): Promise<number> =>
+		Math.round((await value(page, "offset") * SONG.rate) / 1000);
+	const from = await bar_one_x(page, await offset_smp());
+	const to = from + 200;
+
+	await cdp_click(page, to, 400);
+	await cdp_drag(page, [from, 400], [to - 40, 400]);
+	const near = await offset_smp(), at = await bar_one_x(page, near);
+
+	assert.ok(Math.abs(at - (to - 40)) < 2, "too far away to snap");
+	await cdp_drag(page, [at, 400], [to - 6, 400]);
+	const on_it = await offset_smp();
+
+	assert.ok(Math.abs(await bar_one_x(page, on_it) - to) < 0.6);
+	/* 2. the key does the same, to the sample; undo brings it back */
+	await cdp_click(page, to + 90, 400);
+	await cdp_eval(page, `document.getElementById("here").click()`);
+	const there = await offset_smp();
+
+	assert.ok(Math.abs(await bar_one_x(page, there) - (to + 90)) < 0.6);
+	await cdp_eval(page, `document.getElementById("undo").click()`);
+	assert.equal(await offset_smp(), on_it);
+	/* 3. with Shift it goes past without a stop */
+	for (const [type, x] of [["mousePressed", to], ["mouseMoved", to + 84],
+		["mouseReleased", to + 84]] as const)
+		await cdp_call(page.browser, "Input.dispatchMouseEvent", { type, x,
+			y: 400, button: "left", clickCount: 1, modifiers: 8 },
+		page.session);
+	const free = await bar_one_x(page, await offset_smp());
+
+	assert.ok(Math.abs(free - (to + 84)) < 2, `${free - to}`);
 	assert.deepEqual(page.errors, []);
 });

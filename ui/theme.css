@@ -338,10 +338,13 @@ button:disabled { color: #1a1d2177; cursor: var(--cur-arrow) 4 3, default; }
 #marks i { display: none; }
 #marks button { padding: 0 12px; }
 #marks:empty { display: none; }
-.two svg {
+.two svg, #here svg {
 	width: 22px; height: 22px; fill: none; stroke: currentColor;
 	stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
 }
+/* the playhead, as on the screen but dark enough for a light key */
+#here { padding: 0 9px; margin-left: -7px; }
+#here .head { stroke: #a87400; stroke-width: 3; }
 #bar #snap, #bar #hits { width: 66px; }
 
 [data-cursor=listen] { cursor: var(--cur-listen) 4 3, pointer; }

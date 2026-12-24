@@ -16,6 +16,15 @@ export const TAG = { top: 26, width: 68, height: 24 } as const;
 /* the closest zoom: 20 px a sample */
 const PER_PX_MIN = 0.05;
 
+/* bar 1 this near the playhead jumps onto it, px */
+const SNAP_PX = 9;
+
+/* where bar 1 is dragged to, or the playhead when that is near */
+export function track_view_snap(v: t_view, to: number, head: number): number
+{
+	return Math.abs(to - head) <= SNAP_PX * v.per_px ? head : to;
+}
+
 /* held to what makes sense: out to the whole song, and half a screen of
  * nothing at either end */
 export function track_view_clean(v: t_view, room: t_room): t_view

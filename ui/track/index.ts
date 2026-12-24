@@ -16,7 +16,8 @@ import type { t_sections } from "./track_sections.ts";
 import { track_trace } from "./track_trace.ts";
 import
 {
-	TAG, track_view_clean, track_view_sample, track_view_x, track_view_zoom,
+	TAG, track_view_clean, track_view_sample, track_view_snap, track_view_x,
+	track_view_zoom,
 } from "./track_view.ts";
 import type { t_view } from "./track_view.ts";
 
@@ -55,6 +56,8 @@ type t_held =
 	peaks: t_peaks | null;
 	timing: t_timing;
 	head: number;
+	/* the song plays: nothing holds on to a head that runs */
+	is_rolling: boolean;
 	view: t_view;
 	is_whole: boolean;
 	drag: t_drag | null;
@@ -234,6 +237,17 @@ function hold(h: t_held, x: number, y: number)
 		? { kind: "cut", from: cut } : { kind: "view", from: h.view.start };
 }
 
+/* bar 1 under the pointer; near a resting playhead it is on it, not with
+ * Shift: that is the fine hand everywhere */
+function drag_offset(
+	h: t_held, d: t_drag, dx: number, is_fine: boolean): number
+{
+	const to = d.from + dx * h.view.per_px;
+
+	return is_fine || h.is_rolling || !d.has_moved
+		? to : track_view_snap(h.view, to, h.head);
+}
+
 /* the pointer with nothing held: its cursor says what a press would do */
 function hover(canvas: HTMLCanvasElement, h: t_held, e: PointerEvent,
 	calls: t_track_calls): void
@@ -281,7 +295,7 @@ function listen_pointer(canvas: HTMLCanvasElement, h: t_held,
 
 		d.has_moved ||= Math.hypot(dx, e.offsetY - d.from_y) >= CLICK_PX;
 		if (d.kind === "offset")
-			calls.set_offset(d.from + dx * h.view.per_px);
+			calls.set_offset(drag_offset(h, d, dx, e.shiftKey));
 		else if (s && d.kind === "cut" && d.has_moved)
 			calls.move_cut(d.from, track_bar_near(s, e.offsetX)
 				|| (dx < 0 ? 0 : Infinity));
@@ -314,6 +328,7 @@ export function track_create(
 {
 	const h: t_held = {
 		song: null, peaks: null, timing: { offset: 0, bpm: 120 }, head: 0,
+		is_rolling: false,
 		view: { start: 0, per_px: 1 }, is_whole: true, drag: null, frame: 0,
 		cuts: null, mark: null,
 		hand: { cursor: "", grabs_cuts: false },
@@ -414,6 +429,7 @@ export function track_create(
 			const ran_out = h.head <= right && sample > right;
 
 			h.head = sample;
+			h.is_rolling = follow;
 			if (follow && ran_out && !h.drag)
 				look({ ...h.view, start: sample });
 			redraw();
