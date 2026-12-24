@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { FORMATS } from "../../../core/files/index.ts";
 import { zip_read } from "../../../core/zip/index.ts";
-import { cdp_call, cdp_eval, cdp_wait } from "../cdp.ts";
+import { cdp_call, cdp_click, cdp_eval, cdp_wait } from "../cdp.ts";
 import type { t_page } from "../cdp.ts";
 import
 {
@@ -76,9 +76,15 @@ test("what was done is there after the page is loaded again", async () =>
 	const drop = `document.querySelector("#recent_list li > :last-child")`;
 
 	await cdp_wait(page, drop);
-	await cdp_eval(page, `${drop}.click()`);
+	const [x, y] = await cdp_eval<[number, number]>(page, `(() => {
+		const b = ${drop}.getBoundingClientRect();
+		return [b.right - 3, b.top + b.height / 2];
+	})()`);
+
+	/* by a real mouse, at the key's edge: it must stay under the pointer */
+	await cdp_click(page, x, y);
 	assert.equal(await cdp_eval(page, `${drop}.textContent`), "sure?");
-	await cdp_eval(page, `${drop}.click()`);
+	await cdp_click(page, x, y);
 	await cdp_wait(page, `document.getElementById("recents").hidden`);
 });
 

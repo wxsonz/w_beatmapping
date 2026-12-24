@@ -522,7 +522,7 @@ input[type=checkbox]:indeterminate::before {
 #recents li b { font-size: 18px; }
 #recents li button:last-child {
 	border-radius: 0 3px 3px 0; padding: 0 10px; margin-left: 2px;
-	color: #44494e;
+	min-width: 72px; color: #44494e;
 }
 #recents [data-sure] { background: var(--go); color: var(--ink) !important; }
 body.has-song #recents { display: none; }

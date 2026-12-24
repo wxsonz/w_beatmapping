@@ -729,11 +729,12 @@ window.addEventListener("blur", () =>
 	writing.key_up(null);
 });
 /* a key pressed with the pointer keeps no focus: Space plays, and does not
- * press it again */
+ * press it again. "forget" keeps it: it asks "sure?" until it is left */
 document.addEventListener("click", (e) =>
 {
 	if (e.detail > 0 && e.target instanceof Element)
-		e.target.closest<HTMLElement>("button:not(dialog *)")?.blur();
+		e.target.closest<HTMLElement>(
+			"button:not(dialog *, #recents *)")?.blur();
 });
 /* closing: what is not saved yet is, and only what cannot be is asked for */
 document.addEventListener("visibilitychange", () =>
