@@ -109,7 +109,7 @@ export function files_out_create(p: t_out_parts): t_files_out
 				hint: hint_of(f, sheet), tip: tip_of(f),
 				charts: charts.map((c) => ({ id: c.id, count: c.notes.length,
 					name: charts_bar_name(c), is_in: !h.out.has(c.id) })) }];
-		}), { id: WORK_CARD, label: "w_oditor", charts: [], lost: [],
+		}), { id: WORK_CARD, label: "w_beatmapping", charts: [], lost: [],
 			hint: "",
 			tip: "the whole work with the song, to go on with on another"
 				+ " computer: drop it here" }],

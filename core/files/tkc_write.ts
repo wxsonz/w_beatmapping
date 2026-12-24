@@ -109,7 +109,7 @@ export function tkc_write(sheet: t_sheet): t_file[]
 			`kind: ${KINDS[tja_course(chart.name)]}`,
 			`level: ${Math.max(1, Math.min(20, Math.round(chart.level)))}`,
 			...meta.creator ? [`creator: ${quoted(meta.creator)}`] : [],
-			"source: made w_oditor", "", ...map_lines(timing, chart), "",
+			"source: made w_beatmapping", "", ...map_lines(timing, chart), "",
 			"notes", ...chart.notes.map((n) => note_line(timing, n)), ""];
 
 		/* 2. one file for each difficulty */

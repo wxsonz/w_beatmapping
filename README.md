@@ -1,7 +1,7 @@
-# w_oditor
+# w_beatmapping
 A chart editor for rhythm games, in the browser: osu!taiko and TJA first, the other osu! modes, jubeat, maimai and SDVX in progress. Nothing is uploaded.
 
-**[Try it in the browser](https://wxsonz.github.io/w_oditor/)**: drop a song on the page, nothing to install.
+**[Try it in the browser](https://wxsonz.github.io/w_beatmapping/)**: drop a song on the page, nothing to install.
 
 ![The notes page: the taiko lane on top, under it the whole song, a row for each section](.github/notes.png)
 
@@ -45,4 +45,4 @@ decisions/  why it is shaped like this
 ## Licence
 The code is [MIT](LICENSE). What is not ours has its own:
 
-The osu! mode icons are redrawn from [ppy/osu-resources](https://github.com/ppy/osu-resources), CC BY-NC 4.0: w_oditor may not be sold while they are in it. The fonts: `fonts/README.md`.
+The osu! mode icons are redrawn from [ppy/osu-resources](https://github.com/ppy/osu-resources), CC BY-NC 4.0: w_beatmapping may not be sold while they are in it. The fonts: `fonts/README.md`.

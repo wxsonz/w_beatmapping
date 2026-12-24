@@ -29,6 +29,7 @@ export function project_pack(work: t_project): string
 {
 	const { meta, timing, cutting, charts, at } = work;
 
+	/* the first name of the page: kept, so that every .wod opens */
 	return JSON.stringify({ w_oditor: VERSION, meta, timing, cutting, charts,
 		at });
 }

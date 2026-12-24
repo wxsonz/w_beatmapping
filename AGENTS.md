@@ -1,4 +1,4 @@
-# w_oditor
+# w_beatmapping
 
 A chart editor for rhythm games as a static web page. What it is and what works: [README.md](README.md).
 

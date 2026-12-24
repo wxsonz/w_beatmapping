@@ -46,6 +46,7 @@ import { WORDS } from "./words/index.ts";
 import type { t_word } from "./words/index.ts";
 import { writing_create } from "./writing/index.ts";
 
+/* the first name of the page: kept, or what is saved would not be found */
 const OPTIONS_AT = "w_oditor options";
 /* "?v=...", as tools/build.ts wrote it: the worker is of the same build */
 const VERSION = new URL(
@@ -323,7 +324,7 @@ function opened(read: t_opened, work: t_work, is_new: boolean): void
 	player.load(sound);
 	tools.disabled = play.disabled = false;
 	by_id("name").textContent = song.name;
-	document.title = `${song.name} - w_oditor`;
+	document.title = `${song.name} - w_beatmapping`;
 	document.body.classList.add("has-song");
 	/* 2. known already: on with it. New: its tempo is looked for */
 	search.forget();

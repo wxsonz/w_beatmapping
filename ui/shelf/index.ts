@@ -22,6 +22,7 @@ export type t_shelf =
 	readonly drop: (id: string) => Promise<void>;
 };
 
+/* the first name of the page: kept, or saved songs would not be found */
 const NAME = "w_oditor";
 const WORK = "work", SONGS = "songs";
 

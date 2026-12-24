@@ -15,7 +15,7 @@ After the timing, the owner wants to be asked which game the chart is for, shown
 
 ## Why
 - osu!'s brand rules forbid effects on the round osu! logo, and its trademark is not covered by the licence: only the mode icons are used, never the logo.
-- CC BY-NC means w_oditor may not be sold, nor carry ads, while they are in it.
+- CC BY-NC means w_beatmapping may not be sold, nor carry ads, while they are in it.
 
 ## Not done
 - IIDX has no icon yet: a game is offered once it can be charted.
